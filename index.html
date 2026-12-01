@@ -17,13 +17,19 @@ h1{font-size:clamp(32px,5vw,46px)}h2{font-size:26px;margin-bottom:12px}
 .mute{color:var(--mute)}.sm{font-size:14px}
 .top{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:28px;align-items:stretch;margin-top:18px}
 .head{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:flex-end;justify-content:space-between}
-.skin{flex-direction:row;align-items:center;gap:8px}.skin select{width:auto}
+.skins{display:flex;flex-wrap:wrap;gap:10px}
+.skin{flex-direction:row;align-items:center;gap:8px}.skin select{width:auto}.skin input{width:9.5em}
 .flake{width:.8em;height:.8em;vertical-align:-.05em;margin-right:.25em;color:var(--acc)}
-[data-skin=winter]{--bg:light-dark(#f2f8ff,#0b1627);--ink:light-dark(#0d2944,#e8f3ff);--mute:light-dark(#4b6684,#9db5cf);--line:light-dark(#d3e4f5,#1f3550);--card:light-dark(#e3f0fc,#12233a);--acc:light-dark(#1f6fd1,#7cc0ff);--slab:linear-gradient(160deg,#d9f0ff,#9fd3f7);--slabink:#062443;--slabsub:#21486e;--snow:light-dark(#9ec9ec,#ffffff)}
-.snow{position:fixed;inset:0;pointer-events:none;z-index:0;opacity:.7;
- background-image:radial-gradient(circle,var(--snow) 1.5px,transparent 2px),radial-gradient(circle,var(--snow) 2.5px,transparent 3px),radial-gradient(circle,var(--snow) 1px,transparent 1.5px);
- background-size:140px 140px,230px 230px,90px 90px;background-position:0 0,40px 60px,20px 30px;animation:snow 18s linear infinite}
-@keyframes snow{to{background-position:60px 140px,-40px 290px,50px 120px}}
+/* seasonal themes: each sets the palette, the best-buy slab and the falling particles (--p1..3) */
+[data-skin=christmas]{--bg:light-dark(#f6fbf7,#0b1a11);--ink:light-dark(#0f2a1a,#ecf7ef);--mute:light-dark(#4a6655,#a3c2ae);--line:light-dark(#d5e7da,#1e3a28);--card:light-dark(#e6f2e9,#13281b);--acc:light-dark(#c4202f,#ff7a7a);--slab:linear-gradient(160deg,#d42a38,#8f1420);--slabink:#fff;--slabsub:#ffd9dc;--p1:light-dark(#a9c9b3,#fff);--p2:light-dark(#c8dccd,#e6f2ff);--p3:light-dark(#9bbca6,#fff)}
+[data-skin=valentine]{--bg:light-dark(#fff6f8,#1c0a12);--ink:light-dark(#3d0a1f,#ffe9f0);--mute:light-dark(#86506a,#d7a6bb);--line:light-dark(#f7d5e0,#3a1726);--card:light-dark(#ffe6ee,#2a0f1b);--acc:light-dark(#d6336c,#ff8fb5);--slab:linear-gradient(160deg,#ffb3cd,#f0628f);--slabink:#3d0a1f;--slabsub:#6b1638}
+[data-skin=halloween]{--bg:light-dark(#fff8f0,#130e19);--ink:light-dark(#2a1608,#f6eadc);--mute:light-dark(#7a5a40,#b9a6bf);--line:light-dark(#f3dcc4,#2c2236);--card:light-dark(#ffecd8,#1d1626);--acc:light-dark(#d9480f,#ff922b);--slab:linear-gradient(160deg,#ffa94d,#e8590c);--slabink:#1f0d00;--slabsub:#4a2200;--p1:#ff922b;--p2:#9c5ce6;--p3:light-dark(#e8590c,#ffd43b)}
+.fx{position:fixed;inset:0;pointer-events:none;z-index:0;opacity:.7;
+ background-image:radial-gradient(circle,var(--p1) 1.5px,transparent 2px),radial-gradient(circle,var(--p2) 2.5px,transparent 3px),radial-gradient(circle,var(--p3) 1px,transparent 1.5px);
+ background-size:140px 140px,230px 230px,90px 90px;background-position:0 0,40px 60px,20px 30px;animation:fall 18s linear infinite}
+[data-skin=halloween] .fx{opacity:.5}
+[data-skin=valentine] .fx{opacity:.45;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 140 140'%3E%3Cpath transform='translate(20 24) scale(.55)' fill='%23ff8fb5' d='M12 21s-8-5.5-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 10c0 5.5-8 11-8 11z'/%3E%3C/svg%3E"),url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 230 230'%3E%3Cpath transform='translate(60 90) scale(.85)' fill='%23f0628f' d='M12 21s-8-5.5-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 10c0 5.5-8 11-8 11z'/%3E%3C/svg%3E"),radial-gradient(circle,#ffc2d6 1.5px,transparent 2px)}
+@keyframes fall{to{background-position:60px 140px,-40px 290px,50px 120px}}
 #app>section{position:relative;z-index:1}
 .best{background:var(--slab,var(--gold));color:var(--slabink,var(--goldink));border-radius:18px;padding:24px;display:flex;flex-direction:column;gap:8px}
 .best .big{font-size:clamp(34px,5vw,52px)}.best .sm{color:var(--slabsub,#4a3a00)}
@@ -55,7 +61,7 @@ label{display:flex;flex-direction:column;gap:4px;font-size:14px;font-weight:700}
 @media(max-width:820px){.top{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:600px){.row{grid-template-columns:7em minmax(0,1fr) 6.2em;font-size:14px}
  .stack thead{display:none}.stack tr{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:12px 0;border-bottom:1px solid var(--line)}.stack td{border:0;padding:0}.stack td.nm{grid-column:1/-1;font-weight:700}.w-l,.w-c{width:100%}}
-@media(prefers-reduced-motion:reduce){.bar i{transition:none}.snow{animation:none}}
+@media(prefers-reduced-motion:reduce){.bar i{transition:none}.fx{animation:none}}
 </style></head><body>
 <script type="application/json" id="state">{"ups":[{"id":"auto","name":"Auto catch","lvl":10,"cost":289,"hist":[[10,289]]},{"id":"spawn","name":"Spawn rate","lvl":15,"cost":284,"hist":[[15,284]]},{"id":"gold","name":"Golden chance","lvl":2,"cost":196,"hist":[[2,196]]},{"id":"gm","name":"Golden multiplier","lvl":1,"cost":350,"hist":[[1,350]]},{"id":"rb","name":"Rainbow chance","lvl":0,"cost":500,"hist":[[0,500]]},{"id":"rm","name":"Rainbow multiplier","lvl":0,"cost":1000,"hist":[[0,1000]]},{"id":"burst","name":"Bonus spawns","lvl":0,"max":1,"cost":2500,"hist":[[0,2500]]}],"cfg":{"autoBase":0,"autoPer":4,"manual":0,"spawnPer":5,"spawnModel":"rate","obsLo":6.9,"obsHi":11.4,"goldPer":2,"gmBase":5,"gmPer":1,"rbPer":1,"rmBase":5,"rmPer":1,"rbMode":"indep","coinsPerCatch":0,"burstPer":0.5,"burstCount":10,"burstChain":"chain"}}</script>
 <script>{
@@ -65,6 +71,7 @@ try{const l=localStorage.getItem('upgcalc');if(l){const L=JSON.parse(l);if(L.t>(
 /* bring older saves up to date */
 S.cfg={burstPer:0.5,burstCount:10,burstChain:'chain',coinsNow:0,coinsAt:0,cpmObs:0,...S.cfg};
 if(!S.ups.some(u=>u.id==='burst'))S.ups.push({id:'burst',name:'Bonus spawns',lvl:0,max:1,cost:2500,hist:[[0,2500]]});
+if(S.cfg.theme==='winter')S.cfg.theme='christmas';
 const maxed=u=>u.max!=null&&+u.lvl>=u.max;
 const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const $=id=>document.getElementById(id);
@@ -97,14 +104,22 @@ function fit(h){const pts=h.filter(p=>p[1]>0).sort((a,b)=>a[0]-b[0]);if(pts.leng
 /* ---------- rendering ---------- */
 const desc={auto:p=>`${fmt(p.a*100,1)}% caught automatically`,spawn:p=>`speed ×${fmt(p.s,3)}`,gold:p=>`${fmt(p.g*100,1)}% golden`,gm:p=>`golden pays ×${fmt(p.G,1)}`,rb:p=>`${fmt(p.r*100,1)}% rainbow`,rm:p=>`rainbow pays ×${fmt(p.R,1)}`,burst:p=>p.bp>0?`owned: +${fmt((p.bonus-1)*100,2)}% spawns`:'not owned (one-off)'};
 const cls={gold:'gd',gm:'gd',rb:'rb',rm:'rb',burst:'bs'};
-const winter=()=>C().theme==='winter';
-const w=n=>(winter()?['snowflake','snowflakes','Snowflakes']:['coin','coins','Coins'])[n-1];
-const flake='<svg class="flake" viewBox="-12 -12 24 24" aria-hidden="true"><g stroke="currentColor" stroke-width="1.8" stroke-linecap="round" fill="none">'+[0,60,120].map(r=>`<g transform="rotate(${r})"><path d="M0-11V11M-3.5-8 0-5 3.5-8M-3.5 8 0 5 3.5 8"/></g>`).join('')+'</g></svg>';
-function shell(){document.getElementById('app')?.remove();document.documentElement.dataset.skin=winter()?'winter':'';
- document.body.insertAdjacentHTML('afterbegin',`<div id="app">${winter()?'<div class="snow" aria-hidden="true"></div>':''}
+/* themes: name, default currency word (plural), title icon. Change "word" here once you know an event's currency. */
+const ico=(inner,vb='-12 -12 24 24')=>`<svg class="flake" viewBox="${vb}" aria-hidden="true">${inner}</svg>`;
+const THEMES={
+ default:{name:'Classic',word:'coins',icon:''},
+ christmas:{name:'Christmas',word:'snowflakes',fx:1,icon:ico('<g stroke="currentColor" stroke-width="1.8" stroke-linecap="round" fill="none">'+[0,60,120].map(r=>`<g transform="rotate(${r})"><path d="M0-11V11M-3.5-8 0-5 3.5-8M-3.5 8 0 5 3.5 8"/></g>`).join('')+'</g>')},
+ valentine:{name:"Valentine's",word:'coins',fx:1,icon:ico('<path fill="currentColor" d="M12 21s-8-5.5-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 10c0 5.5-8 11-8 11z"/>','0 0 24 24')},
+ halloween:{name:'Halloween',word:'coins',fx:1,icon:ico('<path d="M12 7c0-2 1-3.5 3-4" stroke="#3f7a2b" stroke-width="2" fill="none" stroke-linecap="round"/><ellipse cx="7.5" cy="14.5" rx="5" ry="7" fill="currentColor"/><ellipse cx="16.5" cy="14.5" rx="5" ry="7" fill="currentColor"/><ellipse cx="12" cy="14.5" rx="5" ry="7.5" fill="currentColor" stroke="var(--bg)" stroke-width="1"/>','0 0 24 24')}};
+const th=()=>THEMES[C().theme]||THEMES.default;
+const word=()=>((C().words||{})[C().theme]||'').trim()||th().word;
+const w=n=>{const p=word(),s=/ies$/i.test(p)?p.slice(0,-3)+'y':p.replace(/s$/i,'');return n===1?s:n===2?p:p[0].toUpperCase()+p.slice(1)};
+function shell(){document.getElementById('app')?.remove();const t=th();document.documentElement.dataset.skin=C().theme in THEMES&&C().theme!=='default'?C().theme:'';
+ document.body.insertAdjacentHTML('afterbegin',`<div id="app">${t.fx?'<div class="fx" aria-hidden="true"></div>':''}
 <section class="band"><div class="wrap">
- <div class="head"><h1>${winter()?flake:''}Which upgrade gives the most per ${w(1)}?</h1>
-  <label class="skin">Theme<select id="theme"><option value="default">Classic</option><option value="winter"${winter()?' selected':''}>Winter</option></select></label></div>
+ <div class="head"><h1>${t.icon}Which upgrade gives the most per ${esc(w(1))}?</h1>
+  <div class="skins"><label class="skin">Theme<select id="theme">${Object.entries(THEMES).map(([k,v])=>`<option value="${k}"${C().theme===k?' selected':''}>${esc(v.name)}</option>`).join('')}</select></label>
+  <label class="skin">Currency<input id="word" value="${esc(word())}" placeholder="${esc(t.word)}" aria-label="Currency name, plural"></label></div></div>
  <p class="mute" style="margin:6px 0 0">Each bar is the % income gain from one more level, divided by its price (per 1,000 ${w(2)}). Edit levels and prices below; everything recalculates.</p>
  <div class="top"><div class="best" id="best"></div><div><div class="rank" id="rank"></div><p class="sm mute" id="now" style="margin:12px 0 0"></p></div></div>
 </div></section>
@@ -206,9 +221,11 @@ document.addEventListener('input',e=>{const t=e.target;
  if(t.id==='coinsNow'||t.id==='cpmObs'){const c=C();if(t.id==='coinsNow'){c.coinsNow=+t.value||0;c.coinsAt=Date.now()}else{c.coinsNow=coins();c.coinsAt=Date.now();c.cpmObs=+t.value||0}
   renderResults();save()}
  else if(t.dataset.k){const u=S.ups[+t.dataset.i];u[t.dataset.k]=t.value===''?0:+t.value;t.classList.remove('need');renderResults();save()}
- else if(t.id==='theme'){C().theme=t.value;shell();renderShop();renderCfg();renderResults();renderHist();$('theme').focus();save()}
+ else if(t.id==='theme'){C().theme=t.value;redraw();$('theme').focus();save()}
  else if(t.dataset.c){C()[t.dataset.c]=t.tagName==='SELECT'?t.value:(t.value===''?0:+t.value);renderResults();save()}});
-document.addEventListener('change',e=>{if(e.target.dataset.k)renderHist()});
+document.addEventListener('change',e=>{if(e.target.dataset.k)renderHist();
+ if(e.target.id==='word'){const c=C();c.words={...(c.words||{}),[c.theme]:e.target.value.trim()};redraw();$('word').focus();save()}});
+function redraw(){shell();renderShop();renderCfg();renderResults();renderHist()}
 document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;
  if(t.dataset.buy!=null){const u=S.ups[+t.dataset.buy];if(maxed(u))return;
   C().coinsNow=Math.max(0,Math.round(coins()-(+u.cost)));C().coinsAt=Date.now();$('coinsNow').value=C().coinsNow;
