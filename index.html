@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Upgrade Gains</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Nunito:wght@400;600;700&display=swap" rel="stylesheet">
+<style id="css">
+/* VOICE: a friendly game companion, but honest numbers first
+   IDEA: a shop counter's price board — what each coin buys you
+   PICTURE: ranked "value per coin" bars with the best buy in a gold slab
+   COLOUR and TYPE: white / ink, gold slab, rainbow only for rainbow; Fredoka + Nunito
+   LAYOUT: best buy + ranking first, then the shop table, assumptions, price history */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#100f1f);--ink:light-dark(#17152e,#f1efff);--mute:light-dark(#5d5a78,#a9a6c8);--line:light-dark(#e4e2f0,#2b2946);--card:light-dark(#f7f6fd,#18172c);--gold:#ffc93c;--goldink:#2a1f00;--acc:light-dark(#5b3df5,#a593ff)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Nunito,system-ui,sans-serif;overflow-x:clip}
+h1,h2,.big{font-family:Fredoka,Nunito,sans-serif;font-weight:600;line-height:1.05;text-wrap:balance;margin:0}
+h1{font-size:clamp(32px,5vw,46px)}h2{font-size:26px;margin-bottom:12px}
+.band{padding:clamp(24px,4vw,56px) max(5vw,16px)}.wrap{max-width:1240px;margin:0 auto}
+.mute{color:var(--mute)}.sm{font-size:14px}
+.top{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:28px;align-items:stretch;margin-top:18px}
+.head{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:flex-end;justify-content:space-between}
+.skin{flex-direction:row;align-items:center;gap:8px}.skin select{width:auto}
+.flake{width:.8em;height:.8em;vertical-align:-.05em;margin-right:.25em;color:var(--acc)}
+[data-skin=winter]{--bg:light-dark(#f2f8ff,#0b1627);--ink:light-dark(#0d2944,#e8f3ff);--mute:light-dark(#4b6684,#9db5cf);--line:light-dark(#d3e4f5,#1f3550);--card:light-dark(#e3f0fc,#12233a);--acc:light-dark(#1f6fd1,#7cc0ff);--slab:linear-gradient(160deg,#d9f0ff,#9fd3f7);--slabink:#062443;--slabsub:#21486e;--snow:light-dark(#9ec9ec,#ffffff)}
+.snow{position:fixed;inset:0;pointer-events:none;z-index:0;opacity:.7;
+ background-image:radial-gradient(circle,var(--snow) 1.5px,transparent 2px),radial-gradient(circle,var(--snow) 2.5px,transparent 3px),radial-gradient(circle,var(--snow) 1px,transparent 1.5px);
+ background-size:140px 140px,230px 230px,90px 90px;background-position:0 0,40px 60px,20px 30px;animation:snow 18s linear infinite}
+@keyframes snow{to{background-position:60px 140px,-40px 290px,50px 120px}}
+#app>section{position:relative;z-index:1}
+.best{background:var(--slab,var(--gold));color:var(--slabink,var(--goldink));border-radius:18px;padding:24px;display:flex;flex-direction:column;gap:8px}
+.best .big{font-size:clamp(34px,5vw,52px)}.best .sm{color:var(--slabsub,#4a3a00)}
+.rank{display:flex;flex-direction:column;gap:10px}
+.row{display:grid;grid-template-columns:9.5em minmax(0,1fr) 7.5em;gap:10px;align-items:center}
+.bar{height:28px;border-radius:8px;background:var(--card);overflow:hidden}
+.bar i{display:block;height:100%;background:var(--acc);border-radius:8px;transition:width .4s}
+.bar i.rb{background:linear-gradient(90deg,#ff5d5d,#ffb13c,#ffe14a,#4ad66d,#3cb4ff,#8a5cff)}
+.bar i.gd{background:var(--gold)}.bar i.bs{background:#16a3a3}
+button:disabled{opacity:.45;cursor:default}
+.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+table{border-collapse:collapse;width:100%}th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}
+th{font-size:14px;color:var(--mute);font-weight:700}
+input,select{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1.5px solid var(--line);border-radius:10px;padding:8px 10px;min-height:44px;width:100%}
+input:focus,select:focus,button:focus-visible{outline:3px solid var(--acc);outline-offset:1px}
+input.need{border-color:#e5484d;background:light-dark(#fff1f1,#2c1418)}
+button{font:inherit;font-weight:700;min-height:44px;padding:8px 14px;border-radius:10px;border:0;background:var(--ink);color:var(--bg);cursor:pointer}
+button.ghost{background:var(--card);color:var(--ink)}
+.w-l{width:5.5em}.w-c{width:8em}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:14px}
+label{display:flex;flex-direction:column;gap:4px;font-size:14px;font-weight:700}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px}
+.card{background:var(--card);border-radius:14px;padding:16px}
+.card h3{margin:0 0 6px;font:600 19px Fredoka,sans-serif}
+.pill{display:inline-block;padding:2px 8px;border-radius:99px;background:var(--bg);font-size:13px;margin:2px 4px 2px 0}
+.hist td,.hist th{padding:4px 6px;font-size:14px}.hist button{min-height:32px;padding:2px 8px;font-size:13px}
+.status{font-size:13px}
+.scroll{overflow-x:auto}
+@media(max-width:820px){.top{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.row{grid-template-columns:7em minmax(0,1fr) 6.2em;font-size:14px}
+ .stack thead{display:none}.stack tr{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:12px 0;border-bottom:1px solid var(--line)}.stack td{border:0;padding:0}.stack td.nm{grid-column:1/-1;font-weight:700}.w-l,.w-c{width:100%}}
+@media(prefers-reduced-motion:reduce){.bar i{transition:none}.snow{animation:none}}
+</style></head><body>
+<script type="application/json" id="state">{"ups":[{"id":"auto","name":"Auto catch","lvl":10,"cost":289,"hist":[[10,289]]},{"id":"spawn","name":"Spawn rate","lvl":15,"cost":284,"hist":[[15,284]]},{"id":"gold","name":"Golden chance","lvl":2,"cost":196,"hist":[[2,196]]},{"id":"gm","name":"Golden multiplier","lvl":1,"cost":350,"hist":[[1,350]]},{"id":"rb","name":"Rainbow chance","lvl":0,"cost":500,"hist":[[0,500]]},{"id":"rm","name":"Rainbow multiplier","lvl":0,"cost":1000,"hist":[[0,1000]]},{"id":"burst","name":"Bonus spawns","lvl":0,"max":1,"cost":2500,"hist":[[0,2500]]}],"cfg":{"autoBase":0,"autoPer":4,"manual":0,"spawnPer":5,"spawnModel":"rate","obsLo":6.9,"obsHi":11.4,"goldPer":2,"gmBase":5,"gmPer":1,"rbPer":1,"rmBase":5,"rmPer":1,"rbMode":"indep","coinsPerCatch":0,"burstPer":0.5,"burstCount":10,"burstChain":"chain"}}</script>
+<script>{
+const SRC=document.currentScript.textContent, CSS=document.getElementById('css').textContent;
+let S=JSON.parse(document.getElementById('state').textContent);
+try{const l=localStorage.getItem('upgcalc');if(l){const L=JSON.parse(l);if(L.t>(S.t||0))S=L}}catch(e){}
+/* bring older saves up to date */
+S.cfg={burstPer:0.5,burstCount:10,burstChain:'chain',coinsNow:0,coinsAt:0,cpmObs:0,...S.cfg};
+if(!S.ups.some(u=>u.id==='burst'))S.ups.push({id:'burst',name:'Bonus spawns',lvl:0,max:1,cost:2500,hist:[[0,2500]]});
+const maxed=u=>u.max!=null&&+u.lvl>=u.max;
+const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const $=id=>document.getElementById(id);
+const fmt=(n,d=2)=>isFinite(n)?n.toLocaleString(undefined,{maximumFractionDigits:d}):'–';
+const C=()=>S.cfg, U=id=>S.ups.find(u=>u.id===id);
+
+/* ---------- the model ---------- */
+function parts(lv){const c=C();
+ const a=Math.min(1,(c.autoBase+c.autoPer*lv.auto)/100), caught=a+(1-a)*Math.min(1,c.manual/100);
+ const s0=c.spawnModel==='rate'?1+c.spawnPer/100*lv.spawn:1/Math.max(.01,1-c.spawnPer/100*lv.spawn);
+ /* bonus spawns: each catch has a chance to add N more spawns; if chaining, those can trigger it again */
+ const bp=Math.min(1,c.burstPer*(lv.burst||0)/100), x=caught*bp*c.burstCount, bonus=c.burstChain==='chain'?1/Math.max(.01,1-x):1+x;
+ const s=s0*bonus;
+ const g=Math.min(1,c.goldPer*lv.gold/100), G=c.gmBase+c.gmPer*lv.gm, r=Math.min(1,c.rbPer*lv.rb/100), R=c.rmBase+c.rmPer*lv.rm;
+ const E=c.rbMode==='indep'?(1+g*(G-1))*(1+r*(R-1)):1+g*(G-1)+g*r*G*(R-1);
+ return{a,caught,s,s0,bp,bonus,g,G,r,R,E,inc:caught*s*E}}
+const levels=()=>Object.fromEntries(S.ups.map(u=>[u.id,+u.lvl||0]));
+function analyse(){const lv=levels(),now=parts(lv);
+ return{now,list:S.ups.map(u=>{const nx={...lv,[u.id]:lv[u.id]+1},p=parts(nx),gain=p.inc/now.inc-1,cost=+u.cost;
+  return{u,gain:maxed(u)?0:gain,cost,per:maxed(u)?NaN:cost>0?gain/cost*1000:NaN}})}}
+
+/* ---------- cost pattern fitting ---------- */
+function fit(h){const pts=h.filter(p=>p[1]>0).sort((a,b)=>a[0]-b[0]);if(pts.length<2)return null;
+ const reg=(xs,ys)=>{const n=xs.length,mx=xs.reduce((a,b)=>a+b)/n,my=ys.reduce((a,b)=>a+b)/n;let sxy=0,sxx=0,syy=0;
+  xs.forEach((x,i)=>{sxy+=(x-mx)*(ys[i]-my);sxx+=(x-mx)**2;syy+=(ys[i]-my)**2});const b=sxx?sxy/sxx:0;return{b,a:my-b*mx,r2:syy?(sxy*sxy)/(sxx*syy):1}};
+ const xs=pts.map(p=>p[0]),lin=reg(xs,pts.map(p=>p[1])),ex=reg(xs,pts.map(p=>Math.log(p[1])));
+ const steps=[];for(let i=1;i<pts.length;i++)if(pts[i][0]-pts[i-1][0]===1)steps.push({l:pts[i][0],d:pts[i][1]-pts[i-1][1],r:pts[i][1]/pts[i-1][1]});
+ return{pts,lin,ex,steps,ratio:Math.exp(ex.b)}}
+
+/* ---------- rendering ---------- */
+const desc={auto:p=>`${fmt(p.a*100,1)}% caught automatically`,spawn:p=>`speed ×${fmt(p.s,3)}`,gold:p=>`${fmt(p.g*100,1)}% golden`,gm:p=>`golden pays ×${fmt(p.G,1)}`,rb:p=>`${fmt(p.r*100,1)}% rainbow`,rm:p=>`rainbow pays ×${fmt(p.R,1)}`,burst:p=>p.bp>0?`owned: +${fmt((p.bonus-1)*100,2)}% spawns`:'not owned (one-off)'};
+const cls={gold:'gd',gm:'gd',rb:'rb',rm:'rb',burst:'bs'};
+const winter=()=>C().theme==='winter';
+const w=n=>(winter()?['snowflake','snowflakes','Snowflakes']:['coin','coins','Coins'])[n-1];
+const flake='<svg class="flake" viewBox="-12 -12 24 24" aria-hidden="true"><g stroke="currentColor" stroke-width="1.8" stroke-linecap="round" fill="none">'+[0,60,120].map(r=>`<g transform="rotate(${r})"><path d="M0-11V11M-3.5-8 0-5 3.5-8M-3.5 8 0 5 3.5 8"/></g>`).join('')+'</g></svg>';
+function shell(){document.getElementById('app')?.remove();document.documentElement.dataset.skin=winter()?'winter':'';
+ document.body.insertAdjacentHTML('afterbegin',`<div id="app">${winter()?'<div class="snow" aria-hidden="true"></div>':''}
+<section class="band"><div class="wrap">
+ <div class="head"><h1>${winter()?flake:''}Which upgrade gives the most per ${w(1)}?</h1>
+  <label class="skin">Theme<select id="theme"><option value="default">Classic</option><option value="winter"${winter()?' selected':''}>Winter</option></select></label></div>
+ <p class="mute" style="margin:6px 0 0">Each bar is the % income gain from one more level, divided by its price (per 1,000 ${w(2)}). Edit levels and prices below; everything recalculates.</p>
+ <div class="top"><div class="best" id="best"></div><div><div class="rank" id="rank"></div><p class="sm mute" id="now" style="margin:12px 0 0"></p></div></div>
+</div></section>
+<section class="band" style="padding-top:0"><div class="wrap">
+ <h2>Your shop</h2>
+ <div class="grid" style="margin-bottom:6px">
+  <label>${w(3)} you have now<input type="number" min="0" step="any" id="coinsNow" value="${esc(C().coinsNow)}"></label>
+  <label>${w(3)} per minute (blank = estimate)<input type="number" min="0" step="any" id="cpmObs" value="${C().cpmObs||''}" placeholder="estimate"></label>
+ </div>
+ <p class="sm mute" id="wallet" style="margin:0 0 12px"></p>
+ <table class="stack"><thead><tr><th>Upgrade</th><th>Level</th><th>Next cost</th><th>Now</th><th class="num">Gain</th><th class="num">ETA</th><th></th></tr></thead><tbody id="shop"></tbody></table>
+ <p class="sm mute">Press <b>Bought</b> after buying: it logs the price to history, raises the level, and highlights the cost box for the new price.</p>
+</div></section>
+<section class="band" style="background:var(--card)"><div class="wrap">
+ <h2>Assumptions (change these as you learn the real rules)</h2>
+ <div class="grid" id="cfg"></div>
+ <p class="sm mute" id="spawnnote"></p>
+</div></section>
+<section class="band"><div class="wrap">
+ <h2>Price history and patterns</h2>
+ <p class="mute sm" style="margin-top:0">Every price you log is kept per level. With two or more points the page fits both a straight line and a fixed multiplier per level, and says which fits better.</p>
+ <div class="cards" id="hist"></div>
+ <p class="status mute" id="status"></p>
+</div></section></div>`)}
+
+function renderShop(){$('shop').innerHTML=S.ups.map((u,i)=>`<tr>
+ <td class="nm">${esc(u.name)}</td>
+ <td><input class="w-l" type="number" min="0" step="1" data-i="${i}" data-k="lvl" value="${esc(u.lvl)}" aria-label="${esc(u.name)} level"></td>
+ <td><input class="w-c" type="number" min="0" step="any" id="cost-${u.id}" data-i="${i}" data-k="cost" value="${esc(u.cost)}" aria-label="${esc(u.name)} cost"></td>
+ <td class="sm mute" id="d-${u.id}"></td><td class="num" id="g-${u.id}"></td><td class="num" id="e-${u.id}"></td>
+ <td><button data-buy="${i}"${maxed(u)?' disabled':''}>${maxed(u)?'Maxed':'Bought'}</button></td></tr>`).join('')}
+
+const cfgDefs=[['autoBase','Auto catch base %'],['autoPer','Auto catch % per level'],['manual','You also catch this % of missed spawns'],
+ ['spawnPer','Spawn rate % per level'],['spawnModel','Spawn rate works as',[['rate','More spawns: rate × (1 + 5%·level)'],['interval','Shorter wait: time × (1 − 5%·level)']]],
+ ['obsLo','Observed min seconds'],['obsHi','Observed max seconds'],
+ ['goldPer','Golden chance % per level'],['gmBase','Golden multiplier at level 0'],['gmPer','Golden multiplier per level'],
+ ['rbPer','Rainbow chance % per level'],['rmBase','Rainbow multiplier at level 0'],['rmPer','Rainbow multiplier per level'],
+ ['rbMode','How rainbow rolls',[['indep','Its own roll (any catch, stacks ×gold)'],['gold','Only golden catches can turn rainbow']]],
+ ['burstPer','Bonus spawn chance % per catch'],['burstCount','Bonus spawns per trigger'],
+ ['burstChain','Can bonus spawns trigger more?',[['chain','Yes, they can chain'],['nochain','No, only normal spawns trigger it']]],
+ ['coinsPerCatch','{C} per normal catch (optional, for payback time)']];
+function renderCfg(){$('cfg').innerHTML=cfgDefs.map(([k,l,o])=>`<label>${esc(l.replace('{C}',w(3)))}${o?`<select data-c="${k}">${o.map(([v,t])=>`<option value="${v}"${C()[k]===v?' selected':''}>${esc(t)}</option>`).join('')}</select>`:`<input type="number" step="any" data-c="${k}" value="${esc(C()[k])}">`}</label>`).join('')}
+
+/* ---------- ETA ---------- */
+function rate(){const c=C();if(c.cpmObs>0)return c.cpmObs;const now=parts(levels()),avg=(c.obsLo+c.obsHi)/2;
+ return avg>0?60/avg*now.caught*now.E*c.coinsPerCatch:0}
+function coins(){const c=C();return c.coinsNow+(c.coinsAt?rate()*(Date.now()-c.coinsAt)/60000:0)}
+function dur(s){s=Math.ceil(s);const d=Math.floor(s/86400),h=Math.floor(s%86400/3600),m=Math.floor(s%3600/60),x=s%60;
+ return d?`${d}d ${h}h`:h?`${h}h ${m}m`:m?`${m}m ${x}s`:`${x}s`}
+function eta(u){if(maxed(u))return'Owned';const left=+u.cost-coins();if(left<=0)return'Ready now';const r=rate();if(!(r>0))return'Need income';
+ const s=left/r*60,at=new Date(Date.now()+s*1000);return`${dur(s)} · ${at.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}${s>86400?' '+at.toLocaleDateString([],{weekday:'short'}):''}`}
+function tick(){const r=rate();
+ $('wallet').textContent=r>0?`About ${fmt(coins(),0)} ${w(2)} now, earning ${fmt(r,1)}/min${C().cpmObs>0?'':` (estimated from ${w(2)} per catch)`}.`:`Enter ${w(2)} per minute, or ${w(2)} per normal catch under Assumptions, to see ETAs.`;
+ S.ups.forEach(u=>{const e=$('e-'+u.id);if(e)e.textContent=eta(u)});
+ document.querySelectorAll('[data-eta]').forEach(el=>{const t=eta(U(el.dataset.eta));el.textContent=t==='Ready now'?'You can afford it now':t==='Need income'?'':'Affordable in '+t})}
+setInterval(tick,1000);
+
+function renderResults(){const{now,list}=analyse(),c=C();
+ const ok=list.filter(x=>isFinite(x.per)).sort((a,b)=>b.per-a.per), max=Math.max(...ok.map(x=>x.per),1e-9);
+ const b=ok[0];
+ const avg=(c.obsLo+c.obsHi)/2, cpm=rate();
+ const pay=x=>cpm>0&&x.gain>0?` · pays back in ~${fmt(x.cost/(cpm*x.gain),1)} min`:'';
+ $('best').innerHTML=b?`<div class="sm"><b>Best next buy</b></div><div class="big">${esc(b.u.name)}</div>
+  <div>+${fmt(b.gain*100,2)}% income for ${fmt(b.cost,0)} ${w(2)}</div><div class="sm">${fmt(b.per,3)}% per 1,000 ${w(2)}${pay(b)}</div><div class="sm"><b data-eta="${b.u.id}"></b></div>
+  ${ok[1]?`<div class="sm" style="margin-top:auto">Runner-up: ${esc(ok[1].u.name)}, ${fmt(b.per/Math.max(ok[1].per,1e-9),2)}× less efficient</div>`:''}`:'<div class="big">Enter costs</div>';
+ $('rank').innerHTML=[...ok,...list.filter(x=>!isFinite(x.per))].map(x=>`<div class="row"><span>${esc(x.u.name)}</span>
+  <div class="bar"><i class="${cls[x.u.id]||''}" style="width:${isFinite(x.per)?Math.max(1,x.per/max*100):0}%"></i></div>
+  <span class="num">${isFinite(x.per)?fmt(x.per,3)+'%':maxed(x.u)?'owned':'no cost'}</span></div>`).join('');
+ const rm=list.find(x=>x.u.id==='rm'),rb=U('rb');
+ $('now').innerHTML=`Average value per spawn right now: ×${fmt(now.E,3)} of a normal catch. `+(rb&&+rb.lvl===0?'Rainbow multiplier scores 0 until you own Rainbow chance, since nothing turns rainbow yet.':'')+(cpm>0?` Estimated income: ${fmt(cpm,1)} ${w(2)}/min.`:'');
+ list.forEach(x=>{$('d-'+x.u.id).textContent=desc[x.u.id](now);$('g-'+x.u.id).textContent='+'+fmt(x.gain*100,2)+'%'});
+ const nx=parts({...levels(),spawn:levels().spawn+1}), f=now.s/nx.s;
+ tick();
+ $('spawnnote').textContent=`At your current spawn level the wait is ${c.obsLo}–${c.obsHi}s (avg ${fmt(avg,2)}s). With this model, the next level makes it about ${fmt(c.obsLo*f,2)}–${fmt(c.obsHi*f,2)}s. Compare that with what you see after buying to find out which spawn model is right.`}
+
+function renderHist(){$('hist').innerHTML=S.ups.map((u,i)=>{const F=fit(u.hist);
+ const rows=[...u.hist].map((p,j)=>[p,j]).sort((a,b)=>a[0][0]-b[0][0]).map(([p,j])=>{const st=F&&F.steps.find(s=>s.l===p[0]);
+  return`<tr><td>${esc(p[0])}</td><td class="num">${fmt(p[1],0)}</td><td class="num">${st?(st.d>=0?'+':'')+fmt(st.d,0):''}</td><td class="num">${st?'×'+fmt(st.r,3):''}</td><td><button class="ghost" data-del="${i}:${j}" aria-label="Delete">✕</button></td></tr>`}).join('');
+ let pat='<span class="sm mute">Log at least two levels to see a pattern.</span>';
+ if(F){const ln=Math.round(F.lin.a+F.lin.b*(+u.lvl+1)),ex=Math.round(Math.exp(F.ex.a+F.ex.b*(+u.lvl+1))),better=F.ex.r2>=F.lin.r2?'×':'+';
+  pat=`<span class="pill">${better==='×'?'<b>':''}×${fmt(F.ratio,3)} per level (fit ${fmt(F.ex.r2*100,1)}%)${better==='×'?'</b>':''}</span><span class="pill">${better==='+'?'<b>':''}+${fmt(F.lin.b,1)} per level (fit ${fmt(F.lin.r2*100,1)}%)${better==='+'?'</b>':''}</span>
+   <div class="sm mute">Level ${+u.lvl+1} guess: ${fmt(ex,0)} (multiplier) or ${fmt(ln,0)} (linear)</div>`}
+ return`<div class="card"><h3>${esc(u.name)}</h3>${pat}
+  <div class="scroll"><table class="hist"><thead><tr><th>Level</th><th class="num">Cost</th><th class="num">Change</th><th class="num">Ratio</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>
+  <div style="display:flex;gap:6px;margin-top:8px"><input type="number" placeholder="Level" id="hl-${i}" aria-label="Level"><input type="number" placeholder="Cost" id="hc-${i}" aria-label="Cost"><button class="ghost" data-add="${i}">Add</button></div></div>`}).join('')}
+
+/* ---------- saving: the page itself is the record ---------- */
+let art=null,timer=null;
+const doc=()=>'<!DOCTYPE html>\n<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Upgrade Gains</title>\n<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Nunito:wght@400;600;700&display=swap" rel="stylesheet">\n<style id="css">'+CSS+'</style></head><body>\n<script type="application/json" id="state">'+JSON.stringify(S).replace(/</g,'\\u003c')+'<\/script>\n<script>'+SRC+'<\/script>\n</body></html>';
+function status(t){$('status').textContent=t}
+function save(){S.t=Date.now();try{localStorage.setItem('upgcalc',JSON.stringify(S))}catch(e){}
+ clearTimeout(timer);status('Unsaved changes…');
+ timer=setTimeout(async()=>{if(!art){status('Saved in this browser only.');return}
+  try{await art.publish(doc());status('Saved.')}catch(e){status('Saved in this browser only ('+(e&&e.code||'could not save to the page')+').')}},2500)}
+
+/* ---------- events ---------- */
+shell();renderShop();renderCfg();renderResults();renderHist();
+document.addEventListener('input',e=>{const t=e.target;
+ if(t.id==='coinsNow'||t.id==='cpmObs'){const c=C();if(t.id==='coinsNow'){c.coinsNow=+t.value||0;c.coinsAt=Date.now()}else{c.coinsNow=coins();c.coinsAt=Date.now();c.cpmObs=+t.value||0}
+  renderResults();save()}
+ else if(t.dataset.k){const u=S.ups[+t.dataset.i];u[t.dataset.k]=t.value===''?0:+t.value;t.classList.remove('need');renderResults();save()}
+ else if(t.id==='theme'){C().theme=t.value;shell();renderShop();renderCfg();renderResults();renderHist();$('theme').focus();save()}
+ else if(t.dataset.c){C()[t.dataset.c]=t.tagName==='SELECT'?t.value:(t.value===''?0:+t.value);renderResults();save()}});
+document.addEventListener('change',e=>{if(e.target.dataset.k)renderHist()});
+document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;
+ if(t.dataset.buy!=null){const u=S.ups[+t.dataset.buy];if(maxed(u))return;
+  C().coinsNow=Math.max(0,Math.round(coins()-(+u.cost)));C().coinsAt=Date.now();$('coinsNow').value=C().coinsNow;
+  if(!u.hist.some(p=>p[0]===+u.lvl&&p[1]===+u.cost))u.hist=u.hist.filter(p=>p[0]!==+u.lvl).concat([[+u.lvl,+u.cost]]);
+  u.lvl=+u.lvl+1;const F=fit(u.hist);u.cost=F?Math.round(Math.exp(F.ex.a+F.ex.b*u.lvl)):u.cost;
+  renderShop();renderResults();renderHist();const ci=$('cost-'+u.id);ci.classList.add('need');ci.focus();ci.select();save()}
+ if(t.dataset.del){const[i,j]=t.dataset.del.split(':').map(Number);S.ups[i].hist.splice(j,1);renderHist();save()}
+ if(t.dataset.add!=null){const i=+t.dataset.add,l=$('hl-'+i).value,c=$('hc-'+i).value;if(l===''||c==='')return;
+  const u=S.ups[i];u.hist=u.hist.filter(p=>p[0]!==+l).concat([[+l,+c]]);renderHist();save()}});
+if(window.claude&&claude.use)claude.use('artifact').then(a=>{art=a;if(!a)status('Saved in this browser only.')}).catch(()=>{});else status('Saved in this browser only.');
+}</script>
+</body></html>
