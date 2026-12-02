@@ -76,6 +76,9 @@ function migrate(S){S.cfg={burstPer:0.5,burstCount:10,burstChain:'chain',coinsNo
  /* price formulas found from logged prices: cost = round(base × ratio^level) */
  const F0={auto:[10,1.4],spawn:[10,1.25],gold:[100,1.4],gm:[250,1.4],rb:[500,1.4],rm:[1000,1.4]};
  S.ups.forEach(u=>{if(u.base==null&&F0[u.id]){u.base=F0[u.id][0];u.ratio=F0[u.id][1]}});
+ /* level caps from the game */
+ const CAP={auto:25,spawn:20,gold:15,gm:10,rb:10,rm:15,burst:1};
+ if(!S.capsSet){S.ups.forEach(u=>{if(CAP[u.id])u.max=CAP[u.id]});S.capsSet=1}
  if(S.cfg.planN==null)S.cfg.planN=10;return S}
 migrate(S);
 const maxed=u=>u.max!=null&&+u.lvl>=u.max;
@@ -142,7 +145,7 @@ function shell(){document.getElementById('app')?.remove();const t=th();document.
 </div></section>
 <section class="band" style="padding-top:0"><div class="wrap">
  <h2>Buying plan</h2>
- <div class="fx-row" style="margin-bottom:8px"><label class="skin">Plan the next<input type="number" min="1" max="60" step="1" data-c="planN" value="${esc(C().planN)}" style="width:5em"></label><span>buys</span></div>
+ <div class="fx-row" style="margin-bottom:8px"><label class="skin">Plan the next<input type="number" min="1" max="100" step="1" data-c="planN" value="${esc(C().planN)}" style="width:5em"></label><span>buys</span></div>
  <p class="sm mute" id="plansum" style="margin:0 0 10px"></p>
  <div class="scroll"><table class="stack"><thead><tr><th>#</th><th>Buy</th><th>Level</th><th class="num">Cost</th><th class="num">Gain</th><th class="num">Income after</th><th class="num">When</th></tr></thead><tbody id="plan"></tbody></table></div>
  <p class="sm mute">Each step buys whatever gives the most income gain per ${esc(w(1))} at that moment, using the price formulas. Times assume you spend as soon as you can afford the next buy, with income rising after each one.</p>
@@ -168,7 +171,7 @@ function shell(){document.getElementById('app')?.remove();const t=th();document.
 
 function renderShop(){$('shop').innerHTML=S.ups.map((u,i)=>`<tr>
  <td class="nm">${esc(u.name)}</td>
- <td><input class="w-l" type="number" min="0" step="1" data-i="${i}" data-k="lvl" value="${esc(u.lvl)}" aria-label="${esc(u.name)} level"></td>
+ <td><span style="display:flex;align-items:center;gap:6px"><input class="w-l" type="number" min="0" step="1" data-i="${i}" data-k="lvl" value="${esc(u.lvl)}" aria-label="${esc(u.name)} level">${u.max!=null?`<span class="sm mute" style="white-space:nowrap">/ ${esc(u.max)}</span>`:''}</span></td>
  <td><input class="w-c" type="number" min="0" step="any" id="cost-${u.id}" data-i="${i}" data-k="cost" value="${esc(u.cost)}" aria-label="${esc(u.name)} cost"></td>
  <td class="sm mute" id="d-${u.id}"></td><td class="num" id="g-${u.id}"></td><td class="num" id="e-${u.id}"></td>
  <td><button data-buy="${i}"${maxed(u)?' disabled':''}>${maxed(u)?'Maxed':'Bought'}</button></td></tr>`).join('')}
@@ -206,7 +209,7 @@ function plan(n){let L=levels(),c=coins(),r=rate(),t=0;const ok=r>0,base=parts(L
   L={...L,[best.u.id]:L[best.u.id]+1};const after=parts(L).inc;if(ok)r*=after/cur;
   out.push({...best,lvl:L[best.u.id],mult:after/base,t:ok?t:NaN})}
  return out}
-function renderPlan(){const n=Math.max(1,Math.min(60,Math.round(C().planN)||10)),P=plan(n);
+function renderPlan(){const n=Math.max(1,Math.min(100,Math.round(C().planN)||10)),P=plan(n);
  const when=m=>!isFinite(m)?'Need income':m<=0?'Now':`${dur(m*60)} · ${new Date(Date.now()+m*60000).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}${m>1440?' '+new Date(Date.now()+m*60000).toLocaleDateString([],{weekday:'short'}):''}`;
  $('plan').innerHTML=P.map((x,i)=>`<tr><td>${i+1}</td><td class="nm">${esc(x.u.name)}</td><td>${x.lvl-1} → ${x.lvl}</td><td class="num">${fmt(x.p,0)}</td><td class="num">+${fmt(x.g*100,2)}%</td><td class="num">×${fmt(x.mult,3)}</td><td class="num">${when(x.t)}</td></tr>`).join('')||'<tr><td colspan="7" class="mute">Nothing to plan: enter costs or price formulas.</td></tr>';
  const last=P[P.length-1],tot=P.reduce((a,x)=>a+x.p,0);
@@ -239,7 +242,8 @@ function renderHist(){$('hist').innerHTML=S.ups.map((u,i)=>{const F=fit(u.hist);
  const rows=[...u.hist].map((p,j)=>[p,j]).sort((a,b)=>a[0][0]-b[0][0]).map(([p,j])=>{const st=F&&F.steps.find(s=>s.l===p[0]),fv=hasF(u)?formula(u,p[0]):null;
   return`<tr><td>${esc(p[0])}</td><td class="num">${fmt(p[1],0)}</td><td class="num">${st?(st.d>=0?'+':'')+fmt(st.d,0):''}</td><td class="num">${st?'×'+fmt(st.r,3):''}</td><td class="num">${fv==null?'':fv===p[1]?'✓':fmt(fv,0)+' ✗'}</td><td><button class="ghost" data-del="${i}:${j}" aria-label="Delete">✕</button></td></tr>`}).join('');
  const bad=hasF(u)&&u.hist.some(p=>formula(u,p[0])!==p[1]);
- const form=u.max!=null?'':`<div class="fx-row"><span class="sm">Price =</span><input type="number" step="any" min="0" data-f="${i}:base" value="${u.base??''}" aria-label="Level 0 price" placeholder="level 0 price"><span class="sm">× </span><input type="number" step="any" min="0" data-f="${i}:ratio" value="${u.ratio??''}" aria-label="Ratio per level" placeholder="ratio"><span class="sm">^level</span></div>
+ const form=u.max===1?'':`<div class="fx-row"><span class="sm">Price =</span><input type="number" step="any" min="0" data-f="${i}:base" value="${u.base??''}" aria-label="Level 0 price" placeholder="level 0 price"><span class="sm">× </span><input type="number" step="any" min="0" data-f="${i}:ratio" value="${u.ratio??''}" aria-label="Ratio per level" placeholder="ratio"><span class="sm">^level</span></div>
+  <div class="fx-row"><span class="sm">Max level</span><input type="number" step="1" min="1" data-f="${i}:max" value="${u.max??''}" aria-label="Max level" placeholder="none"></div>
   <div class="sm ${bad?'':'mute'}" style="${bad?'color:#e5484d':''}">${hasF(u)?(bad?'Some logged prices don\'t match this formula (✗ in the table).':`Matches all ${u.hist.length} logged price${u.hist.length===1?'':'s'}.`)+` After your next buy it should cost ${fmt(formula(u,+u.lvl+1),0)}.`:'Empty = use the fitted pattern below.'}</div>`;
  let pat='<span class="sm mute">Log at least two levels to see a pattern.</span>';
  if(F){const ln=Math.round(F.lin.a+F.lin.b*(+u.lvl+1)),ex=Math.round(Math.exp(F.ex.a+F.ex.b*(+u.lvl+1))),better=F.ex.r2>=F.lin.r2?'×':'+';
@@ -267,7 +271,7 @@ document.addEventListener('input',e=>{const t=e.target;
  else if(t.dataset.k){const u=S.ups[+t.dataset.i];u[t.dataset.k]=t.value===''?0:+t.value;t.classList.remove('need');renderResults();save()}
  else if(t.id==='theme'){C().theme=t.value;redraw();$('theme').focus();save()}
  else if(t.dataset.c){C()[t.dataset.c]=t.tagName==='SELECT'?t.value:(t.value===''?0:+t.value);renderResults();save()}});
-document.addEventListener('change',e=>{if(e.target.dataset.k||e.target.dataset.f)renderHist();
+document.addEventListener('change',e=>{if(e.target.dataset.f){renderShop();renderResults()}if(e.target.dataset.k||e.target.dataset.f)renderHist();
  if(e.target.id==='word'){const c=C();c.words={...(c.words||{}),[c.theme]:e.target.value.trim()};redraw();$('word').focus();save()}});
 /* ---------- export / import ---------- */
 const backup=()=>{const c=C();return JSON.stringify({app:'upgrade-gains',v:1,...S,cfg:{...c,coinsNow:Math.round(coins()),coinsAt:Date.now()}},null,1)};
@@ -280,7 +284,7 @@ function summary(){const{now,list}=analyse(),c=C(),r=rate(),lines=[];
  [...list].sort((a,b)=>(isFinite(b.per)?b.per:-1)-(isFinite(a.per)?a.per:-1)).forEach(x=>lines.push(`| ${x.u.name} | ${x.u.lvl}${x.u.max!=null?'/'+x.u.max:''} | ${fmt(x.cost,0)} | ${desc[x.u.id](now)} | +${fmt(x.gain*100,3)}% | ${isFinite(x.per)?fmt(x.per,4)+'%':maxed(x.u)?'owned':'-'} | ${eta(x.u)} |`));
  lines.push('','Assumptions: '+cfgDefs.map(([k,l])=>`${l.replace('{C}',w(3))} = ${c[k]}`).join('; '),
   'Model: income = caught share x spawn speed x (1 + gold%(G-1) + gold% x rainbow% x G(R-1)); rainbow rolls only on golden catches.','','Price history (level: cost):');
- lines.splice(lines.indexOf('Price history (level: cost):'),0,`Buying plan (next ${C().planN}):`,...plan(Math.max(1,Math.min(60,Math.round(C().planN)||10))).map((x,i)=>`${i+1}. ${x.u.name} ${x.lvl-1}->${x.lvl}, cost ${fmt(x.p,0)}, +${fmt(x.g*100,2)}%, income x${fmt(x.mult,3)}${isFinite(x.t)?`, in ${dur(x.t*60)}`:''}`),'');
+ lines.splice(lines.indexOf('Price history (level: cost):'),0,`Buying plan (next ${C().planN}):`,...plan(Math.max(1,Math.min(100,Math.round(C().planN)||10))).map((x,i)=>`${i+1}. ${x.u.name} ${x.lvl-1}->${x.lvl}, cost ${fmt(x.p,0)}, +${fmt(x.g*100,2)}%, income x${fmt(x.mult,3)}${isFinite(x.t)?`, in ${dur(x.t*60)}`:''}`),'');
  S.ups.forEach(u=>{if(hasF(u))lines.push(`- ${u.name} formula: round(${u.base} x ${u.ratio}^level)`)});
  S.ups.forEach(u=>{const F=fit(u.hist);lines.push(`- ${u.name}: ${[...u.hist].sort((a,b)=>a[0]-b[0]).map(p=>p[0]+': '+p[1]).join(', ')||'none'}`+(F?` (fits: x${fmt(F.ratio,4)}/level R2 ${fmt(F.ex.r2,3)}; +${fmt(F.lin.b,2)}/level R2 ${fmt(F.lin.r2,3)})`:''))});
  lines.push('','Backup (paste into Import backup to restore):','```json',backup(),'```');return lines.join('\n')}
@@ -292,7 +296,7 @@ function importBackup(){const raw=$('io').value.trim(),msg=$('iomsg');
  try{N=JSON.parse(m?m[0]:raw)}catch(e){msg.textContent='That isn\'t a valid backup: paste the whole block from Copy backup (or a whole results summary).';return}
  if(!N||!Array.isArray(N.ups)||typeof N.cfg!=='object'||!N.ups.every(u=>u&&typeof u.id==='string'&&Array.isArray(u.hist))){msg.textContent='That text is JSON, but not a backup from this page.';return}
  const known=new Set(S.ups.map(u=>u.id));
- S=migrate({ups:N.ups.filter(u=>known.has(u.id)).map(u=>({...U(u.id),...(u.base!=null?{base:+u.base,ratio:+u.ratio}:{}),lvl:+u.lvl||0,cost:+u.cost||0,hist:u.hist.filter(p=>Array.isArray(p)&&p.length===2).map(p=>[+p[0],+p[1]])})),cfg:N.cfg});
+ S=migrate({ups:N.ups.filter(u=>known.has(u.id)).map(u=>({...U(u.id),...(u.base!=null?{base:+u.base,ratio:+u.ratio}:{}),...(u.max!=null?{max:+u.max}:{}),lvl:+u.lvl||0,cost:+u.cost||0,hist:u.hist.filter(p=>Array.isArray(p)&&p.length===2).map(p=>[+p[0],+p[1]])})),cfg:N.cfg});
  known.forEach(id=>{if(!S.ups.some(u=>u.id===id))S.ups.push({...JSON.parse(document.getElementById('state').textContent).ups.find(u=>u.id===id)||{id,name:id,lvl:0,cost:0,hist:[]}})});
  redraw();save();$('iomsg').textContent=`Imported ${S.ups.length} upgrades and their history.`}
 function redraw(){shell();renderShop();renderCfg();renderResults();renderHist()}
