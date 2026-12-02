@@ -7,4 +7,6 @@ A single-page calculator (`index.html`) that ranks the event upgrades by % incom
 - a price history per upgrade that fits linear and multiplier-per-level cost patterns
 - Classic, Christmas, Valentine's and Halloween themes, each with its own currency name (Christmas uses snowflakes; the others default to coins and can be renamed in the Currency box, or in the `THEMES` table in `index.html`)
 
+- export/import: copy a JSON backup, paste one back in, or copy a readable results summary (with the backup attached) to share
+
 Open `index.html` in a browser. Data is kept in the browser's localStorage.

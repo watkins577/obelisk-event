@@ -68,10 +68,11 @@ label{display:flex;flex-direction:column;gap:4px;font-size:14px;font-weight:700}
 const SRC=document.currentScript.textContent, CSS=document.getElementById('css').textContent;
 let S=JSON.parse(document.getElementById('state').textContent);
 try{const l=localStorage.getItem('upgcalc');if(l){const L=JSON.parse(l);if(L.t>(S.t||0))S=L}}catch(e){}
-/* bring older saves up to date */
-S.cfg={burstPer:0.5,burstCount:10,burstChain:'chain',coinsNow:0,coinsAt:0,cpmObs:0,...S.cfg};
-if(!S.ups.some(u=>u.id==='burst'))S.ups.push({id:'burst',name:'Bonus spawns',lvl:0,max:1,cost:2500,hist:[[0,2500]]});
-if(S.cfg.theme==='winter')S.cfg.theme='christmas';
+/* bring older saves (and imported backups) up to date */
+function migrate(S){S.cfg={burstPer:0.5,burstCount:10,burstChain:'chain',coinsNow:0,coinsAt:0,cpmObs:0,...S.cfg};
+ if(!S.ups.some(u=>u.id==='burst'))S.ups.push({id:'burst',name:'Bonus spawns',lvl:0,max:1,cost:2500,hist:[[0,2500]]});
+ if(S.cfg.theme==='winter')S.cfg.theme='christmas';return S}
+migrate(S);
 const maxed=u=>u.max!=null&&+u.lvl>=u.max;
 const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const $=id=>document.getElementById(id);
@@ -86,7 +87,8 @@ function parts(lv){const c=C();
  const bp=Math.min(1,c.burstPer*(lv.burst||0)/100), x=caught*bp*c.burstCount, bonus=c.burstChain==='chain'?1/Math.max(.01,1-x):1+x;
  const s=s0*bonus;
  const g=Math.min(1,c.goldPer*lv.gold/100), G=c.gmBase+c.gmPer*lv.gm, r=Math.min(1,c.rbPer*lv.rb/100), R=c.rmBase+c.rmPer*lv.rm;
- const E=c.rbMode==='indep'?(1+g*(G-1))*(1+r*(R-1)):1+g*(G-1)+g*r*G*(R-1);
+ /* rainbow is rolled only on golden catches and pays gold × rainbow (5 × 5 = 25 at base) */
+ const E=1+g*(G-1)+g*r*G*(R-1);
  return{a,caught,s,s0,bp,bonus,g,G,r,R,E,inc:caught*s*E}}
 const levels=()=>Object.fromEntries(S.ups.map(u=>[u.id,+u.lvl||0]));
 function analyse(){const lv=levels(),now=parts(lv);
@@ -102,7 +104,7 @@ function fit(h){const pts=h.filter(p=>p[1]>0).sort((a,b)=>a[0]-b[0]);if(pts.leng
  return{pts,lin,ex,steps,ratio:Math.exp(ex.b)}}
 
 /* ---------- rendering ---------- */
-const desc={auto:p=>`${fmt(p.a*100,1)}% caught automatically`,spawn:p=>`speed ×${fmt(p.s,3)}`,gold:p=>`${fmt(p.g*100,1)}% golden`,gm:p=>`golden pays ×${fmt(p.G,1)}`,rb:p=>`${fmt(p.r*100,1)}% rainbow`,rm:p=>`rainbow pays ×${fmt(p.R,1)}`,burst:p=>p.bp>0?`owned: +${fmt((p.bonus-1)*100,2)}% spawns`:'not owned (one-off)'};
+const desc={auto:p=>`${fmt(p.a*100,1)}% caught automatically`,spawn:p=>`speed ×${fmt(p.s,3)}`,gold:p=>`${fmt(p.g*100,1)}% golden`,gm:p=>`golden pays ×${fmt(p.G,1)}`,rb:p=>`${fmt(p.r*100,1)}% of golden → ${fmt(p.g*p.r*100,3)}% of all catches`,rm:p=>`rainbow pays ×${fmt(p.R,1)} × golden = ×${fmt(p.R*p.G,1)}`,burst:p=>p.bp>0?`owned: +${fmt((p.bonus-1)*100,2)}% spawns`:'not owned (one-off)'};
 const cls={gold:'gd',gm:'gd',rb:'rb',rm:'rb',burst:'bs'};
 /* themes: name, default currency word (plural), title icon. Change "word" here once you know an event's currency. */
 const ico=(inner,vb='-12 -12 24 24')=>`<svg class="flake" viewBox="${vb}" aria-hidden="true">${inner}</svg>`;
@@ -143,6 +145,13 @@ function shell(){document.getElementById('app')?.remove();const t=th();document.
  <p class="mute sm" style="margin-top:0">Every price you log is kept per level. With two or more points the page fits both a straight line and a fixed multiplier per level, and says which fits better.</p>
  <div class="cards" id="hist"></div>
  <p class="status mute" id="status"></p>
+</div></section>
+<section class="band" style="background:var(--card)"><div class="wrap">
+ <h2>Export and import</h2>
+ <p class="mute sm" style="margin-top:0"><b>Copy backup</b> gives you everything as one block of text to keep or move to another device. <b>Import backup</b> loads a backup you paste into the box (it replaces what's here). <b>Copy results for Claude</b> gives a readable summary with the backup attached, ready to paste into a chat.</p>
+ <div class="skins" style="margin-bottom:10px"><button data-io="backup">Copy backup</button><button data-io="summary">Copy results for Claude</button><button class="ghost" data-io="import">Import backup</button></div>
+ <textarea id="io" rows="9" spellcheck="false" placeholder="Exports appear here. To import, paste a backup here, then press Import backup." style="width:100%;font:13px/1.45 ui-monospace,Consolas,monospace;color:var(--ink);background:var(--bg);border:1.5px solid var(--line);border-radius:10px;padding:10px"></textarea>
+ <p class="sm" id="iomsg" role="status"></p>
 </div></section></div>`)}
 
 function renderShop(){$('shop').innerHTML=S.ups.map((u,i)=>`<tr>
@@ -157,7 +166,6 @@ const cfgDefs=[['autoBase','Auto catch base %'],['autoPer','Auto catch % per lev
  ['obsLo','Observed min seconds'],['obsHi','Observed max seconds'],
  ['goldPer','Golden chance % per level'],['gmBase','Golden multiplier at level 0'],['gmPer','Golden multiplier per level'],
  ['rbPer','Rainbow chance % per level'],['rmBase','Rainbow multiplier at level 0'],['rmPer','Rainbow multiplier per level'],
- ['rbMode','How rainbow rolls',[['indep','Its own roll (any catch, stacks ×gold)'],['gold','Only golden catches can turn rainbow']]],
  ['burstPer','Bonus spawn chance % per catch'],['burstCount','Bonus spawns per trigger'],
  ['burstChain','Can bonus spawns trigger more?',[['chain','Yes, they can chain'],['nochain','No, only normal spawns trigger it']]],
  ['coinsPerCatch','{C} per normal catch (optional, for payback time)']];
@@ -225,6 +233,30 @@ document.addEventListener('input',e=>{const t=e.target;
  else if(t.dataset.c){C()[t.dataset.c]=t.tagName==='SELECT'?t.value:(t.value===''?0:+t.value);renderResults();save()}});
 document.addEventListener('change',e=>{if(e.target.dataset.k)renderHist();
  if(e.target.id==='word'){const c=C();c.words={...(c.words||{}),[c.theme]:e.target.value.trim()};redraw();$('word').focus();save()}});
+/* ---------- export / import ---------- */
+const backup=()=>{const c=C();return JSON.stringify({app:'upgrade-gains',v:1,...S,cfg:{...c,coinsNow:Math.round(coins()),coinsAt:Date.now()}},null,1)};
+function summary(){const{now,list}=analyse(),c=C(),r=rate(),lines=[];
+ lines.push(`Upgrade calculator results, ${new Date().toLocaleString()}`,`Theme: ${th().name}, currency: ${w(2)}`,
+  `${w(3)} now: ${fmt(coins(),0)}; income: ${r>0?fmt(r,1)+'/min'+(c.cpmObs>0?' (entered)':' (estimated)'):'unknown'}`,
+  `Average value per spawn: x${fmt(now.E,4)} of a normal catch; auto catch ${fmt(now.a*100,1)}%; spawn speed x${fmt(now.s,3)}`,
+  `Observed spawn time at current level: ${c.obsLo}-${c.obsHi}s`,'',
+  '| Upgrade | Level | Next cost | Now | Gain next level | % per 1,000 | ETA |','|---|---|---|---|---|---|---|');
+ [...list].sort((a,b)=>(isFinite(b.per)?b.per:-1)-(isFinite(a.per)?a.per:-1)).forEach(x=>lines.push(`| ${x.u.name} | ${x.u.lvl}${x.u.max!=null?'/'+x.u.max:''} | ${fmt(x.cost,0)} | ${desc[x.u.id](now)} | +${fmt(x.gain*100,3)}% | ${isFinite(x.per)?fmt(x.per,4)+'%':maxed(x.u)?'owned':'-'} | ${eta(x.u)} |`));
+ lines.push('','Assumptions: '+cfgDefs.map(([k,l])=>`${l.replace('{C}',w(3))} = ${c[k]}`).join('; '),
+  'Model: income = caught share x spawn speed x (1 + gold%(G-1) + gold% x rainbow% x G(R-1)); rainbow rolls only on golden catches.','','Price history (level: cost):');
+ S.ups.forEach(u=>{const F=fit(u.hist);lines.push(`- ${u.name}: ${[...u.hist].sort((a,b)=>a[0]-b[0]).map(p=>p[0]+': '+p[1]).join(', ')||'none'}`+(F?` (fits: x${fmt(F.ratio,4)}/level R2 ${fmt(F.ex.r2,3)}; +${fmt(F.lin.b,2)}/level R2 ${fmt(F.lin.r2,3)})`:''))});
+ lines.push('','Backup (paste into Import backup to restore):','```json',backup(),'```');return lines.join('\n')}
+async function copyOut(text,what){const box=$('io');box.value=text;
+ try{await navigator.clipboard.writeText(text);$('iomsg').textContent=`${what} copied to your clipboard. It's also in the box above.`}
+ catch(e){box.focus();box.select();$('iomsg').textContent=`${what} is in the box above and selected: press Ctrl+C (or Cmd+C) to copy it.`}}
+function importBackup(){const raw=$('io').value.trim(),msg=$('iomsg');
+ const m=raw.match(/\{[\s\S]*\}/);let N;
+ try{N=JSON.parse(m?m[0]:raw)}catch(e){msg.textContent='That isn\'t a valid backup: paste the whole block from Copy backup (or a whole results summary).';return}
+ if(!N||!Array.isArray(N.ups)||typeof N.cfg!=='object'||!N.ups.every(u=>u&&typeof u.id==='string'&&Array.isArray(u.hist))){msg.textContent='That text is JSON, but not a backup from this page.';return}
+ const known=new Set(S.ups.map(u=>u.id));
+ S=migrate({ups:N.ups.filter(u=>known.has(u.id)).map(u=>({...U(u.id),lvl:+u.lvl||0,cost:+u.cost||0,hist:u.hist.filter(p=>Array.isArray(p)&&p.length===2).map(p=>[+p[0],+p[1]])})),cfg:N.cfg});
+ known.forEach(id=>{if(!S.ups.some(u=>u.id===id))S.ups.push({...JSON.parse(document.getElementById('state').textContent).ups.find(u=>u.id===id)||{id,name:id,lvl:0,cost:0,hist:[]}})});
+ redraw();save();$('iomsg').textContent=`Imported ${S.ups.length} upgrades and their history.`}
 function redraw(){shell();renderShop();renderCfg();renderResults();renderHist()}
 document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;
  if(t.dataset.buy!=null){const u=S.ups[+t.dataset.buy];if(maxed(u))return;
@@ -232,6 +264,9 @@ document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)r
   if(!u.hist.some(p=>p[0]===+u.lvl&&p[1]===+u.cost))u.hist=u.hist.filter(p=>p[0]!==+u.lvl).concat([[+u.lvl,+u.cost]]);
   u.lvl=+u.lvl+1;const F=fit(u.hist);u.cost=F?Math.round(Math.exp(F.ex.a+F.ex.b*u.lvl)):u.cost;
   renderShop();renderResults();renderHist();const ci=$('cost-'+u.id);ci.classList.add('need');ci.focus();ci.select();save()}
+ if(t.dataset.io==='backup')copyOut(backup(),'Backup');
+ if(t.dataset.io==='summary')copyOut(summary(),'Results');
+ if(t.dataset.io==='import')importBackup();
  if(t.dataset.del){const[i,j]=t.dataset.del.split(':').map(Number);S.ups[i].hist.splice(j,1);renderHist();save()}
  if(t.dataset.add!=null){const i=+t.dataset.add,l=$('hl-'+i).value,c=$('hc-'+i).value;if(l===''||c==='')return;
   const u=S.ups[i];u.hist=u.hist.filter(p=>p[0]!==+l).concat([[+l,+c]]);renderHist();save()}});
