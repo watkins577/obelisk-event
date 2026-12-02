@@ -64,7 +64,7 @@ label{display:flex;flex-direction:column;gap:4px;font-size:14px;font-weight:700}
  .stack thead{display:none}.stack tr{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:12px 0;border-bottom:1px solid var(--line)}.stack td{border:0;padding:0}.stack td.nm{grid-column:1/-1;font-weight:700}.w-l,.w-c{width:100%}}
 @media(prefers-reduced-motion:reduce){.bar i{transition:none}.fx{animation:none}}
 </style></head><body>
-<script type="application/json" id="state">{"ups":[{"id":"auto","name":"Auto catch","lvl":12,"cost":567,"hist":[[10,289],[11,405],[12,567]]},{"id":"spawn","name":"Spawn rate","lvl":15,"cost":284,"hist":[[15,284]]},{"id":"gold","name":"Golden chance","lvl":5,"cost":538,"hist":[[2,196],[3,274],[4,384],[5,538]]},{"id":"gm","name":"Golden multiplier","lvl":2,"cost":490,"hist":[[1,350],[2,490]]},{"id":"rb","name":"Rainbow chance","lvl":1,"cost":700,"hist":[[0,500],[1,700]]},{"id":"rm","name":"Rainbow multiplier","lvl":0,"cost":1000,"hist":[[0,1000]]},{"id":"burst","name":"Bonus spawns","lvl":0,"max":1,"cost":2500,"hist":[[0,2500]]}],"cfg":{"burstPer":0.5,"burstCount":10,"burstChain":"chain","coinsNow":310,"coinsAt":1796174955864,"cpmObs":0,"autoBase":0,"autoPer":4,"manual":0,"spawnPer":5,"spawnModel":"rate","obsLo":6.9,"obsHi":11.4,"goldPer":2,"gmBase":5,"gmPer":1,"rbPer":1,"rmBase":5,"rmPer":1,"coinsPerCatch":1,"theme":"christmas"},"t":1796171702400}</script>
+<script type="application/json" id="state">{"ups":[{"id":"auto","name":"Auto catch","lvl":12,"cost":567,"hist":[[10,289],[11,405],[12,567]],"base":10,"ratio":1.4,"max":25},{"id":"spawn","name":"Spawn rate","lvl":16,"cost":355,"hist":[[15,284],[16,355]],"base":10,"ratio":1.25,"max":20},{"id":"gold","name":"Golden chance","lvl":5,"cost":538,"hist":[[2,196],[3,274],[4,384],[5,538]],"base":100,"ratio":1.4,"max":15},{"id":"gm","name":"Golden multiplier","lvl":2,"cost":490,"hist":[[1,350],[2,490]],"base":250,"ratio":1.4,"max":10},{"id":"rb","name":"Rainbow chance","lvl":1,"cost":700,"hist":[[0,500],[1,700]],"base":500,"ratio":1.4,"max":10},{"id":"rm","name":"Rainbow multiplier","lvl":0,"cost":1000,"hist":[[0,1000]],"base":1000,"ratio":1.4,"max":15},{"id":"burst","name":"Bonus spawns","lvl":0,"max":1,"cost":2500,"hist":[[0,2500]]}],"cfg":{"burstPer":0.5,"burstCount":10,"burstChain":"chain","coinsNow":109,"coinsAt":1796175928234,"cpmObs":0,"autoBase":0,"autoPer":4,"manual":0,"spawnPer":5,"spawnModel":"rate","obsLo":6.7,"obsHi":11.1,"goldPer":2,"gmBase":5,"gmPer":1,"rbPer":1,"rmBase":5,"rmPer":1,"coinsPerCatch":1,"theme":"christmas","planN":10},"t":1796176072623,"capsSet":1}</script>
 <script>{
 const SRC=document.currentScript.textContent, CSS=document.getElementById('css').textContent;
 let S=JSON.parse(document.getElementById('state').textContent);
@@ -79,7 +79,7 @@ function migrate(S){S.cfg={burstPer:0.5,burstCount:10,burstChain:'chain',coinsNo
  /* level caps from the game */
  const CAP={auto:25,spawn:20,gold:15,gm:10,rb:10,rm:15,burst:1};
  if(!S.capsSet){S.ups.forEach(u=>{if(CAP[u.id])u.max=CAP[u.id]});S.capsSet=1}
- if(S.cfg.planN==null)S.cfg.planN=10;return S}
+ if(S.cfg.planN==null)S.cfg.planN=10;S.cfg.spawnModel='rate';return S}
 migrate(S);
 const maxed=u=>u.max!=null&&+u.lvl>=u.max;
 const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -177,8 +177,8 @@ function renderShop(){$('shop').innerHTML=S.ups.map((u,i)=>`<tr>
  <td><button data-buy="${i}"${maxed(u)?' disabled':''}>${maxed(u)?'Maxed':'Bought'}</button></td></tr>`).join('')}
 
 const cfgDefs=[['autoBase','Auto catch base %'],['autoPer','Auto catch % per level'],['manual','You also catch this % of missed spawns'],
- ['spawnPer','Spawn rate % per level'],['spawnModel','Spawn rate works as',[['rate','More spawns: rate × (1 + 5%·level)'],['interval','Shorter wait: time × (1 − 5%·level)']]],
- ['obsLo','Observed min seconds'],['obsHi','Observed max seconds'],
+ ['spawnPer','Spawn rate % per level'],
+ ['obsLo','Spawn time now: min seconds'],['obsHi','Spawn time now: max seconds'],
  ['goldPer','Golden chance % per level'],['gmBase','Golden multiplier at level 0'],['gmPer','Golden multiplier per level'],
  ['rbPer','Rainbow chance % per level'],['rmBase','Rainbow multiplier at level 0'],['rmPer','Rainbow multiplier per level'],
  ['burstPer','Bonus spawn chance % per catch'],['burstCount','Bonus spawns per trigger'],
@@ -232,7 +232,7 @@ function renderResults(){const{now,list}=analyse(),c=C();
  list.forEach(x=>{$('d-'+x.u.id).textContent=desc[x.u.id](now);$('g-'+x.u.id).textContent='+'+fmt(x.gain*100,2)+'%'});
  const nx=parts({...levels(),spawn:levels().spawn+1}), f=now.s/nx.s;
  tick();renderPlan();
- $('spawnnote').textContent=`At your current spawn level the wait is ${c.obsLo}–${c.obsHi}s (avg ${fmt(avg,2)}s). With this model, the next level makes it about ${fmt(c.obsLo*f,2)}–${fmt(c.obsHi*f,2)}s. Compare that with what you see after buying to find out which spawn model is right.`}
+ $('spawnnote').textContent=`Spawn rate is confirmed as rate × (1 + 5% per level): the wait now is ${c.obsLo}–${c.obsHi}s (avg ${fmt(avg,2)}s), and the next level makes it about ${fmt(c.obsLo*f,1)}–${fmt(c.obsHi*f,1)}s. Pressing Bought on Spawn rate updates these times for you.`}
 
 const hasF=u=>u.base>0&&u.ratio>0, formula=(u,l)=>Math.round(u.base*u.ratio**l);
 /* price of buying level l -> l+1: the cost you typed for your current level, else the formula, else a logged price, else the fitted pattern */
@@ -302,6 +302,7 @@ function importBackup(){const raw=$('io').value.trim(),msg=$('iomsg');
 function redraw(){shell();renderShop();renderCfg();renderResults();renderHist()}
 document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;
  if(t.dataset.buy!=null){const u=S.ups[+t.dataset.buy];if(maxed(u))return;
+  if(u.id==='spawn'){const L=levels(),f=parts(L).s0/parts({...L,spawn:L.spawn+1}).s0,c=C();c.obsLo=Math.round(c.obsLo*f*100)/100;c.obsHi=Math.round(c.obsHi*f*100)/100;renderCfg()}
   C().coinsNow=Math.max(0,Math.round(coins()-(+u.cost)));C().coinsAt=Date.now();$('coinsNow').value=C().coinsNow;
   if(!u.hist.some(p=>p[0]===+u.lvl&&p[1]===+u.cost))u.hist=u.hist.filter(p=>p[0]!==+u.lvl).concat([[+u.lvl,+u.cost]]);
   u.lvl=+u.lvl+1;u.cost=0;const np=priceAt(u,u.lvl);u.cost=isFinite(np)?np:0;
