@@ -81,7 +81,16 @@ function migrate(S){S.cfg={burstPer:0.5,burstCount:10,burstChain:'chain',coinsNo
  if(!S.capsSet){S.ups.forEach(u=>{if(CAP[u.id])u.max=CAP[u.id]});S.capsSet=1}
  if(S.cfg.planN==null)S.cfg.planN=10;
  /* the event is assumed to end at the end of 31 December */
- if(S.cfg.eventEnd==null)S.cfg.eventEnd='2027-01-01T00:00';S.cfg.spawnModel='rate';return S}
+ if(S.cfg.eventEnd==null)S.cfg.eventEnd='2027-01-01T00:00';S.cfg.spawnModel='rate';
+ /* other upgrades: spent on, but they don't raise snowflake income. Price scaling not known yet. */
+ if(!Array.isArray(S.ext))S.ext=[
+  {id:'atk',name:'Attack damage',per:'+2 attack damage',lvl:0,max:20,cost:600,hist:[[0,600]]},
+  {id:'tap',name:'Resource tap damage',per:'+1 resource tap damage',lvl:0,max:10,cost:100,hist:[[0,100]]},
+  {id:'hp',name:'Max health',per:'+6 max health',lvl:1,max:25,cost:210,hist:[[1,210]]},
+  {id:'crit',name:'Crit damage',per:'+0.02× crit damage',lvl:0,max:20,cost:800,hist:[[0,800]]},
+  {id:'jingle',name:'Jingle Bug',per:'Pet',pet:1,owned:1,cost:150,hist:[]},
+  {id:'coal',name:'Coal Sprite',per:'Pet',pet:1,owned:0,cost:3000,hist:[]}];
+ return S}
 migrate(S);
 const maxed=u=>u.max!=null&&+u.lvl>=u.max;
 const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -153,6 +162,12 @@ function shell(){document.getElementById('app')?.remove();const t=th();document.
  <div class="scroll"><table class="stack"><thead><tr><th>#</th><th>Buy</th><th>Level</th><th class="num">Cost</th><th class="num">Gain</th><th class="num">Income after</th><th class="num">Pays back in</th><th class="num">When</th></tr></thead><tbody id="plan"></tbody></table></div>
  <p class="sm mute">Each step buys whatever gives the most income gain per ${esc(w(1))} at that moment, using the price formulas. Times assume you spend as soon as you can afford the next buy, with income rising after each one. A buy is left out if it wouldn't earn its cost back before the event ends.</p>
 </div></section>
+<section class="band" style="padding-top:0"><div class="wrap">
+ <h2>Other upgrades and pets</h2>
+ <p class="mute sm" style="margin-top:0">These cost ${esc(w(2))} but don't raise your ${esc(w(1))} income, so they're not in the ranking or the plan above. Press <b>Bought</b> after buying to log the price and see the next one. Once two prices are logged, the page predicts the rest.</p>
+ <div class="best" style="margin-bottom:14px;padding:18px" id="budget"></div>
+ <table class="stack"><thead><tr><th>Upgrade</th><th>Level</th><th>Next cost</th><th>Effect</th><th>Prices seen</th><th class="num">Cost to max</th><th class="num">ETA</th><th></th></tr></thead><tbody id="ext"></tbody></table>
+</div></section>
 <section class="band" style="background:var(--card)"><div class="wrap">
  <h2>Assumptions (change these as you learn the real rules)</h2>
  <div class="grid" id="cfg"></div>
@@ -207,8 +222,32 @@ function tick(){const r=rate();
  $('wallet').textContent=(r>0?`About ${fmt(coins(),0)} ${w(2)} now, earning ${fmt(r,1)}/min${C().cpmObs>0?'':` (estimated from ${w(2)} per catch)`}.`:`Enter ${w(2)} per minute, or ${w(2)} per normal catch under Assumptions, to see ETAs.`)
   +(isFinite(T)?(T>0?` The event ends in ${dur(T*60)}.`:' The event has ended.'):'');
  S.ups.forEach(u=>{const e=$('e-'+u.id);if(e)e.textContent=eta(u)});
+ (S.ext||[]).forEach((e,i)=>{const el=$('xe-'+i);if(el)el.textContent=extDone(e)?(e.pet?'Owned':'Maxed'):+e.cost>0?eta({cost:e.cost}):'Enter cost'});
  document.querySelectorAll('[data-eta]').forEach(el=>{const t=eta(U(el.dataset.eta));el.textContent=t==='Ready now'?'You can afford it now':t==='Need income'?'':'Affordable in '+t})}
 setInterval(tick,1000);
+
+/* ---------- other upgrades and pets (cost snowflakes, no income) ---------- */
+const extDone=e=>e.pet?!!e.owned:(e.max!=null&&+e.lvl>=e.max);
+function extPrice(e,l){if(e.pet)return e.owned?NaN:+e.cost;if(e.max!=null&&l>=e.max)return NaN;if(l===+e.lvl&&+e.cost>0)return +e.cost;
+ const h=e.hist.find(p=>p[0]===l);if(h)return h[1];const F=fit(e.hist);return F?Math.round(Math.exp(F.ex.a+F.ex.b*l)):NaN}
+/* total to finish an upgrade; with guess, unknown prices are filled in as current cost × guess per level */
+function extToMax(e,guess){if(extDone(e))return 0;if(e.pet)return +e.cost;let s=0;
+ for(let l=+e.lvl;l<(e.max??+e.lvl+1);l++){let p=extPrice(e,l);if(!(p>0)&&guess)p=Math.round(+e.cost*guess**(l-e.lvl));if(!(p>0))return NaN;s+=p}return s}
+function renderExt(){$('ext').innerHTML=S.ext.map((e,i)=>{const done=extDone(e),F=fit(e.hist);
+ const seen=e.pet?(e.owned?'Owned':''):e.hist.length?[...e.hist].sort((a,b)=>a[0]-b[0]).map(p=>`${esc(p[0])}: ${fmt(p[1],0)}`).join(', ')+(F?` <span class="pill">×${fmt(F.ratio,3)}/level</span>`:''):'';
+ return`<tr><td class="nm">${esc(e.name)}${e.pet?' <span class="sm mute">pet</span>':''}</td>
+ <td>${e.pet?(e.owned?'Owned':'Not owned'):`<span style="display:flex;align-items:center;gap:6px"><input class="w-l" type="number" min="0" step="1" data-x="${i}:lvl" value="${esc(e.lvl)}" aria-label="${esc(e.name)} level">${e.max!=null?`<span class="sm mute" style="white-space:nowrap">/ ${esc(e.max)}</span>`:''}</span>`}</td>
+ <td><input class="w-c" type="number" min="0" step="any" id="xc-${i}" data-x="${i}:cost" value="${esc(e.cost)}" aria-label="${esc(e.name)} cost"></td>
+ <td class="sm mute">${esc(e.per)}${e.pet?'':' per level'}</td><td class="sm">${seen}</td><td class="num" id="xm-${i}"></td><td class="num" id="xe-${i}"></td>
+ <td>${e.pet&&e.owned?`<button class="ghost" data-xown="${i}">Not owned</button>`:`<button data-xbuy="${i}"${done?' disabled':''}>${done?'Maxed':'Bought'}</button>`}</td></tr>`}).join('')}
+function renderExtResults(){if(!$('budget'))return;const r=rate(),T=left(),P=plan(100),have=coins();
+ S.ext.forEach((e,i)=>{const m=extToMax(e),g=extToMax(e,1.4),el=$('xm-'+i);if(el)el.textContent=extDone(e)?'–':isFinite(m)?fmt(m,0):`~${fmt(g,0)}?`});
+ const next=S.ext.reduce((a,e)=>a+(extDone(e)?0:+e.cost||0),0),known=S.ext.reduce((a,e)=>a+extToMax(e),0),guess=S.ext.reduce((a,e)=>a+extToMax(e,1.4),0);
+ if(!(r>0)||!isFinite(T)){$('budget').innerHTML=`<div>Set your income and the event end above to see how many ${esc(w(2))} you'll have for these.</div>`;return}
+ const spare=P.end.c+P.end.r*Math.max(0,T-P.end.t),now=have+r*Math.max(0,T),need=isFinite(known)?known:guess;
+ $('budget').innerHTML=`<div class="sm"><b>${esc(w(3))} left for these by the event end</b></div><div class="big">~${fmt(spare,0)}</div>
+  <div class="sm">After following the buying plan above${P.length?` (${P.length} buys)`:''}. If you stopped buying income upgrades now you'd have ~${fmt(now,0)}, so the plan gives you ${fmt(spare/Math.max(now,1),1)}× as much to spend here.</div>
+  <div class="sm">Next level of everything here: ${fmt(next,0)}. Maxing everything here: ${isFinite(known)?fmt(known,0):`unknown until more prices are logged. If prices rise ×1.4 per level like the income upgrades, about ${fmt(guess,0)}`}. ${spare>=need?'That budget covers it.':`That budget covers about ${fmt(spare/need*100,0)}% of it.`}</div>`}
 
 /* ---------- buying plan (greedy: best gain per coin at each step) ---------- */
 /* a buy is only planned if it earns its cost back before the event ends */
@@ -222,7 +261,7 @@ function plan(n){let L=levels(),c=coins(),r=rate(),t=0;const ok=r>0,base=parts(L
   if(ok){const wait=Math.max(0,best.p-c)/r;t+=wait;c+=r*wait-best.p}
   L={...L,[best.u.id]:L[best.u.id]+1};const after=parts(L).inc;if(ok)r*=after/cur;
   out.push({...best,lvl:L[best.u.id],mult:after/base,t:ok?t:NaN})}
- return out}
+ out.end={c,r,t};return out}
 function renderPlan(){const n=Math.max(1,Math.min(100,Math.round(C().planN)||10)),P=plan(n);
  const when=m=>!isFinite(m)?'Need income':m<=0?'Now':`${dur(m*60)} · ${new Date(Date.now()+m*60000).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}${m>1440?' '+new Date(Date.now()+m*60000).toLocaleDateString([],{weekday:'short'}):''}`;
  $('plan').innerHTML=P.map((x,i)=>`<tr><td>${i+1}</td><td class="nm">${esc(x.u.name)}</td><td>${x.lvl-1} → ${x.lvl}</td><td class="num">${fmt(x.p,0)}</td><td class="num">+${fmt(x.g*100,2)}%</td><td class="num">×${fmt(x.mult,3)}</td><td class="num">${isFinite(x.pb)?dur(x.pb*60):'–'}</td><td class="num">${when(x.t)}</td></tr>`).join('')||`<tr><td colspan="8" class="mute">${P.cut?`Nothing left pays for itself before the event ends: keep your ${esc(w(2))} for other things.`:'Nothing to plan: enter costs or price formulas.'}</td></tr>`;
@@ -249,7 +288,7 @@ function renderResults(){const{now,list}=analyse(),c=C();
  list.forEach(x=>{$('d-'+x.u.id).textContent=desc[x.u.id](now);$('g-'+x.u.id).textContent='+'+fmt(x.gain*100,2)+'%';
   const p=$('p-'+x.u.id);p.textContent=maxed(x.u)?'':isFinite(x.pb)?dur(x.pb*60)+(x.late?' (too late)':''):'–';p.style.color=x.late?'#e5484d':''});
  const nx=parts({...levels(),spawn:levels().spawn+1}), f=now.s0/nx.s0;
- tick();renderPlan();
+ tick();renderPlan();renderExtResults();
  $('spawnnote').textContent=`Spawn rate works as rate × (1 + 5% per level): the wait now is ${c.obsLo}–${c.obsHi}s (avg ${fmt(avg,2)}s)`+(maxed(U('spawn'))?', and spawn rate is maxed.':`, and the next level makes it about ${fmt(c.obsLo*f,1)}–${fmt(c.obsHi*f,1)}s. Pressing Bought on Spawn rate updates these times for you.`)}
 
 const hasF=u=>u.base>0&&u.ratio>0, formula=(u,l)=>Math.round(u.base*u.ratio**l);
@@ -281,16 +320,18 @@ function save(){S.t=Date.now();try{localStorage.setItem('upgcalc',JSON.stringify
   try{await art.publish(doc());status('Saved.')}catch(e){status('Saved in this browser only ('+(e&&e.code||'could not save to the page')+').')}},2500)}
 
 /* ---------- events ---------- */
-shell();renderShop();renderCfg();renderResults();renderHist();
+shell();renderShop();renderCfg();renderExt();renderResults();renderHist();
 document.addEventListener('input',e=>{const t=e.target;
- if(t.id==='eventEnd'){C().eventEnd=t.value;renderResults();save()}
+ if(t.dataset.x){const[i,k]=t.dataset.x.split(':');S.ext[+i][k]=t.value===''?0:+t.value;t.classList.remove('need');renderExtResults();tick();save()}
+ else if(t.id==='eventEnd'){C().eventEnd=t.value;renderResults();save()}
  else if(t.id==='coinsNow'||t.id==='cpmObs'){const c=C();if(t.id==='coinsNow'){c.coinsNow=+t.value||0;c.coinsAt=Date.now()}else{c.coinsNow=coins();c.coinsAt=Date.now();c.cpmObs=+t.value||0}
   renderResults();save()}
  else if(t.dataset.f){const[i,k]=t.dataset.f.split(':');S.ups[+i][k]=t.value===''?null:+t.value;renderResults();save()}
  else if(t.dataset.k){const u=S.ups[+t.dataset.i];u[t.dataset.k]=t.value===''?0:+t.value;t.classList.remove('need');renderResults();save()}
  else if(t.id==='theme'){C().theme=t.value;redraw();$('theme').focus();save()}
  else if(t.dataset.c){C()[t.dataset.c]=t.tagName==='SELECT'?t.value:(t.value===''?0:+t.value);renderResults();save()}});
-document.addEventListener('change',e=>{if(e.target.dataset.f){renderShop();renderResults()}if(e.target.dataset.k||e.target.dataset.f)renderHist();
+document.addEventListener('change',e=>{if(e.target.dataset.f){renderShop();renderResults()}
+ if(e.target.dataset.x&&e.target.dataset.x.endsWith(':lvl')){renderExt();renderExtResults();tick()}if(e.target.dataset.k||e.target.dataset.f)renderHist();
  if(e.target.id==='word'){const c=C();c.words={...(c.words||{}),[c.theme]:e.target.value.trim()};redraw();$('word').focus();save()}});
 /* ---------- export / import ---------- */
 const backup=()=>{const c=C();return JSON.stringify({app:'upgrade-gains',v:1,...S,cfg:{...c,coinsNow:Math.round(coins()),coinsAt:Date.now()}},null,1)};
@@ -302,6 +343,9 @@ function summary(){const{now,list}=analyse(),c=C(),r=rate(),lines=[];
   `Event ends: ${c.eventEnd?new Date(Date.parse(c.eventEnd)).toLocaleString()+` (${isFinite(left())&&left()>0?dur(left()*60)+' left':'ended'})`:'not set'}`,'',
   '| Upgrade | Level | Next cost | Now | Gain next level | % per 1,000 | Pays back in | ETA |','|---|---|---|---|---|---|---|---|');
  [...list].sort((a,b)=>(isFinite(b.per)?b.per:-1)-(isFinite(a.per)?a.per:-1)).forEach(x=>{const pb=payback(x.cost,x.gain,r);lines.push(`| ${x.u.name} | ${x.u.lvl}${x.u.max!=null?'/'+x.u.max:''} | ${fmt(x.cost,0)} | ${desc[x.u.id](now)} | +${fmt(x.gain*100,3)}% | ${isFinite(x.per)?fmt(x.per,4)+'%':maxed(x.u)?'owned':'-'} | ${maxed(x.u)?'-':isFinite(pb)?dur(pb*60):'-'} | ${eta(x.u)} |`)});
+ lines.push('','Other upgrades and pets (no income):',...S.ext.map(e=>e.pet?`- ${e.name} (pet): ${e.owned?'owned':'not owned'}, cost ${fmt(+e.cost,0)}`:
+  `- ${e.name} (${e.per} per level): level ${e.lvl}/${e.max??'?'}, next cost ${fmt(+e.cost,0)}, prices seen ${e.hist.map(p=>p[0]+': '+p[1]).join(', ')||'none'}, cost to max ${isFinite(extToMax(e))?fmt(extToMax(e),0):'unknown (~'+fmt(extToMax(e,1.4),0)+' if x1.4/level)'}`));
+ { const P2=plan(100),T=left(),r2=rate();if(r2>0&&isFinite(T))lines.push(`Spare by event end after the buying plan: ~${fmt(P2.end.c+P2.end.r*Math.max(0,T-P2.end.t),0)}`)}
  lines.push('','Assumptions: '+cfgDefs.map(([k,l])=>`${l.replace('{C}',w(3))} = ${c[k]}`).join('; '),
   'Model: income = caught share x spawn speed x (1 + gold%(G-1) + gold% x rainbow% x G(R-1)); rainbow rolls only on golden catches.','','Price history (level: cost):');
  const P=plan(Math.max(1,Math.min(100,Math.round(C().planN)||10)));
@@ -318,10 +362,11 @@ function importBackup(){const raw=$('io').value.trim(),msg=$('iomsg');
  try{N=JSON.parse(m?m[0]:raw)}catch(e){msg.textContent='That isn\'t a valid backup: paste the whole block from Copy backup (or a whole results summary).';return}
  if(!N||!Array.isArray(N.ups)||typeof N.cfg!=='object'||!N.ups.every(u=>u&&typeof u.id==='string'&&Array.isArray(u.hist))){msg.textContent='That text is JSON, but not a backup from this page.';return}
  const known=new Set(S.ups.map(u=>u.id));
- S=migrate({ups:N.ups.filter(u=>known.has(u.id)).map(u=>({...U(u.id),...(u.base!=null?{base:+u.base,ratio:+u.ratio}:{}),...(u.max!=null?{max:+u.max}:{}),lvl:+u.lvl||0,cost:+u.cost||0,hist:u.hist.filter(p=>Array.isArray(p)&&p.length===2).map(p=>[+p[0],+p[1]])})),cfg:N.cfg});
+ S=migrate({ups:N.ups.filter(u=>known.has(u.id)).map(u=>({...U(u.id),...(u.base!=null?{base:+u.base,ratio:+u.ratio}:{}),...(u.max!=null?{max:+u.max}:{}),lvl:+u.lvl||0,cost:+u.cost||0,hist:u.hist.filter(p=>Array.isArray(p)&&p.length===2).map(p=>[+p[0],+p[1]])})),cfg:N.cfg,
+  ...(Array.isArray(N.ext)?{ext:N.ext.filter(e=>e&&typeof e.id==='string').map(e=>({id:e.id,name:String(e.name||e.id),per:String(e.per||''),...(e.pet?{pet:1,owned:e.owned?1:0}:{}),lvl:+e.lvl||0,...(e.max!=null?{max:+e.max}:{}),cost:+e.cost||0,hist:(Array.isArray(e.hist)?e.hist:[]).filter(p=>Array.isArray(p)&&p.length===2).map(p=>[+p[0],+p[1]])}))}:{})});
  known.forEach(id=>{if(!S.ups.some(u=>u.id===id))S.ups.push({...JSON.parse(document.getElementById('state').textContent).ups.find(u=>u.id===id)||{id,name:id,lvl:0,cost:0,hist:[]}})});
  redraw();save();$('iomsg').textContent=`Imported ${S.ups.length} upgrades and their history.`}
-function redraw(){shell();renderShop();renderCfg();renderResults();renderHist()}
+function redraw(){shell();renderShop();renderCfg();renderExt();renderResults();renderHist()}
 document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;
  if(t.dataset.buy!=null){const u=S.ups[+t.dataset.buy];if(maxed(u))return;
   if(u.id==='spawn'){const L=levels(),f=parts(L).s0/parts({...L,spawn:L.spawn+1}).s0,c=C();c.obsLo=Math.round(c.obsLo*f*100)/100;c.obsHi=Math.round(c.obsHi*f*100)/100;renderCfg()}
@@ -329,6 +374,11 @@ document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)r
   if(!u.hist.some(p=>p[0]===+u.lvl&&p[1]===+u.cost))u.hist=u.hist.filter(p=>p[0]!==+u.lvl).concat([[+u.lvl,+u.cost]]);
   u.lvl=+u.lvl+1;u.cost=0;const np=priceAt(u,u.lvl);u.cost=isFinite(np)?np:0;
   renderShop();renderResults();renderHist();const ci=$('cost-'+u.id);ci.classList.add('need');ci.focus();ci.select();save()}
+ if(t.dataset.xbuy!=null){const i=+t.dataset.xbuy,e=S.ext[i];if(extDone(e))return;
+  C().coinsNow=Math.max(0,Math.round(coins()-(+e.cost)));C().coinsAt=Date.now();$('coinsNow').value=C().coinsNow;
+  if(e.pet)e.owned=1;else{e.hist=e.hist.filter(p=>p[0]!==+e.lvl).concat([[+e.lvl,+e.cost]]);e.lvl=+e.lvl+1;e.cost=0;const np=extPrice(e,e.lvl);e.cost=isFinite(np)?np:0}
+  renderExt();renderResults();const ci=$('xc-'+i);if(ci&&!e.pet&&!extDone(e)){ci.classList.add('need');ci.focus();ci.select()}save()}
+ if(t.dataset.xown!=null){S.ext[+t.dataset.xown].owned=0;renderExt();renderResults();save()}
  if(t.dataset.io==='backup')copyOut(backup(),'Backup');
  if(t.dataset.io==='summary')copyOut(summary(),'Results');
  if(t.dataset.io==='import')importBackup();
