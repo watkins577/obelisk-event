@@ -142,11 +142,23 @@ const ORE_FX=[['res:gem','rate',3],['res:gtime','time',.4],['coin:dows','time',.
  ['res:ggold','gold',.5],['coin:shiny','gold',.5],['pet:coal','gold',.5],['res:btap','tap',1],['coin:grit','tap',1],['coin:knuck','tap',1],['snow:tap','tap',1],['res:gfield','field',1]];
 /* what raises coin income (+% into one pot); Golden Touch multiplies by 1.20 */
 const COIN_FX=[['coin:prosp',3],['coin:dows',5],['res:gcoin',20],['res:ccoin',7],['res:scoin',10],['pet:jingle',5]];
-const SD=id=>SNOW.find(d=>d.id===id), ED=id=>EXT.find(e=>e.id===id), RD=id=>REF.find(r=>r.id===id), TD=id=>TRAIN.find(t=>t.id===id);
+/* boons: offered three at a time; taking one you have raises its level. Effects are per level (from the event wiki) */
+const RAR=['Common','Rare','Epic','Legendary'];
+const BOONS=[['mgrit',"Miner's Grit",0,'+3 resource tap damage',8],['ember','Ember Heart',0,'+15 max health',8],['bellows','Bellows Charm',0,'+15% refining speed',5],
+ ['lucky','Lucky Coin',0,'+15% coin income',5],['whet','Whetstone Blessing',0,'+4 attack damage',5],['iron','Iron Hide',0,'+2 armor',5],
+ ['hawk','Hawk Eye',1,'+3% crit chance',5],['frost','Frost Ward',1,'+4% dodge',3],['qwraps','Quickstep Wraps',1,'−0.1s attack time',3],
+ ['wild','Helpful Wildlife',1,'+3% resource auto mine',3],['veins','Deep Veins',1,'+2 max resources on field',3],
+ ['edge',"Executioner's Edge",2,'+0.5× crit damage',3],['dew','Evergreen Dew',2,'+1/s health regen',3],['giant',"Giant's Might",2,'+5 attack damage, +25 max health',3],
+ ['rune','Frostbite Rune',2,'−2 enemy armor, −1 enemy attack damage',3],['titan',"Titan's Grip",2,'+8 resource tap damage, +2% resource auto mine',2],
+ ['dragon','Dragon Heart',3,'+60 max health, +1/s health regen',2],['crown',"Snow King's Crown",3,'+15 attack damage, +4 armor, +5% crit chance',1],
+ ['storm','Storm Blade',3,'−0.3s attack time',1],['kr',"King's Ransom",3,'1.20× coin income, +25% refining speed',1]
+].map(([id,name,r,eff,max])=>({id,name,rar:RAR[r],eff,max}));
+ORE_FX.push(['boon:wild','auto',3],['boon:titan','auto',2],['boon:titan','tap',8],['boon:mgrit','tap',3],['boon:veins','field',2]);COIN_FX.push(['boon:lucky',15]);
+const BD=id=>BOONS.find(b=>b.id===id), SD=id=>SNOW.find(d=>d.id===id), ED=id=>EXT.find(e=>e.id===id), RD=id=>REF.find(r=>r.id===id), TD=id=>TRAIN.find(t=>t.id===id);
 const snowPrice=(d,l)=>l>=d.max?NaN:Math.round(d.base*d.ratio**l), extPrice=(e,l)=>l>=e.max?NaN:Math.round(e.base*1.4**l);
 const refPrice=(r,l)=>l>=r.max?NaN:r.costs?r.costs[l]:Math.round(r.base*1.4**l), tPrice=(t,l)=>l>=t.max?NaN:Math.round(t.base*t.ratio**l);
-const TABS=[['snow','Snowflakes'],['res','Resources'],['coin','Coins']];
-const tabOf=k=>({sf:'snow',snow:'snow',pet:'snow',res:'res',coin:'coin'})[k.split(':')[0]];
+const TABS=[['snow','Snowflakes'],['res','Resources'],['coin','Coins'],['boon','Boons']];
+const tabOf=k=>({sf:'snow',snow:'snow',pet:'snow',res:'res',coin:'coin',boon:'boon'})[k.split(':')[0]];
 /* game stats you can type in at the bottom of each tab: blank uses the value worked out from your levels */
 const OV={snow:[['auto','Auto catch %'],['tLo','Spawn time, shortest (s)'],['tHi','Spawn time, longest (s)'],['gold','Golden chance %'],['G','Golden multiplier ×'],['rb','Rainbow chance %'],['R','Rainbow multiplier ×']],
  res:[['T','Resource spawn time (s)'],['auto','Auto mine % (each roll)'],['gold','Golden resource chance %'],['G','Golden multiplier ×'],['tap','Tap damage'],['field','Max resources on field']],
@@ -162,12 +174,12 @@ const THEMES={
 
 /* ---------- state ---------- */
 function freshState(){return{v:2,cfg:{tab:'snow',theme:'christmas',words:{christmas:'snowflakes'},eventEnd:'2027-01-01T00:00',planN:10,coinsNow:0,coinsAt:0,cpmObs:0,manual:0},
- snow:{lv:{},ext:{},pets:{}},res:{lv:{},cfg:{roll2:'yes',unl:4,manual:0},held:ORES.map(()=>[0,0]),samp:null,meas:null},coin:{lv:{},cfg:{incl:'yes',kr:0,cpm:0}},ov:{snow:{},res:{},coin:{}},t:0}}
+ snow:{lv:{},ext:{},pets:{}},res:{lv:{},cfg:{roll2:'yes',unl:4,manual:0},held:ORES.map(()=>[0,0]),samp:null,meas:null},coin:{lv:{},cfg:{incl:'yes',cpm:0}},boon:{lv:{},pick:['','',''],goal:'coins'},ov:{snow:{},res:{},coin:{}},t:0}}
 let S=freshState();
 /* builds a clean state from a save, a backup or an older version of this page (only known fields, all checked) */
 function build(N){N=N&&typeof N==='object'?N:{};const F=freshState(),cl=(v,a,b)=>Math.max(a,Math.min(b,Math.round(num(v)))),obj=v=>v&&typeof v==='object'&&!Array.isArray(v)?v:{};
  const nc=obj(N.cfg);S=F;
- F.cfg.tab=['snow','res','coin'].includes(nc.tab)?nc.tab:'snow';
+ F.cfg.tab=['snow','res','coin','boon'].includes(nc.tab)?nc.tab:'snow';
  F.cfg.theme=nc.theme==='winter'?'christmas':nc.theme in THEMES?nc.theme:'christmas';
  F.cfg.words=Object.fromEntries(Object.entries(obj(nc.words)).filter(([k,v])=>k in THEMES&&typeof v==='string').map(([k,v])=>[k,v.slice(0,40)]));if(!Object.keys(F.cfg.words).length)F.cfg.words={christmas:'snowflakes'};
  if(typeof nc.eventEnd==='string')F.cfg.eventEnd=nc.eventEnd.slice(0,20);
@@ -181,7 +193,9 @@ function build(N){N=N&&typeof N==='object'?N:{};const F=freshState(),cl=(v,a,b)=
  REF.forEach(r=>F.res.lv[r.id]=cl(rl[r.id]??ob[OLDBAR[r.id]],0,r.max));
  const cv=obj(obj(N.coin).lv);TRAIN.forEach(t=>F.coin.lv[t.id]=cl(cv[t.id]??oldRes[t.id],0,t.max));
  const rc=obj(nr.cfg);F.res.cfg={roll2:rc.roll2==='no'?'no':'yes',unl:cl(rc.unl??4,1,4),manual:Math.max(0,Math.min(100,num(rc.manual)))};
- const cc=obj(obj(N.coin).cfg);F.coin.cfg={incl:cc.incl==='no'?'no':'yes',kr:+cc.kr?1:0,cpm:Math.max(0,num(cc.cpm))};
+ const cc=obj(obj(N.coin).cfg);F.coin.cfg={incl:cc.incl==='no'?'no':'yes',cpm:Math.max(0,num(cc.cpm))};
+ const nb=obj(N.boon),bl=obj(nb.lv),pk=Array.isArray(nb.pick)?nb.pick:[];BOONS.forEach(b=>F.boon.lv[b.id]=cl(bl[b.id]??(b.id==='kr'&&+cc.kr?1:0),0,b.max));
+ F.boon.pick=[0,1,2].map(i=>BD(pk[i])?pk[i]:'');F.boon.goal=nb.goal==='ore'?'ore':'coins';
  if(Array.isArray(nr.held))F.res.held=ORES.map((o,i)=>{const x=Array.isArray(nr.held[i])?nr.held[i]:[];return[Math.max(0,num(x[0])),Math.max(0,num(x[1]))]});
  const smp=obj(nr.samp);if(num(smp.at)>0&&Array.isArray(smp.start))F.res.samp={at:num(smp.at),start:ORES.map((o,i)=>num(smp.start[i]))};
  const ms=obj(nr.meas);if(Array.isArray(ms.ph)&&num(ms.mins)>0&&num(ms.per)>0)F.res.meas={mins:num(ms.mins),per:num(ms.per),ph:ORES.map((o,i)=>Math.max(0,num(ms.ph[i])))};
@@ -198,10 +212,10 @@ const petLvl=id=>Math.max(1,Math.min(20,Math.round(+S.snow.pets[id].plvl||1)));
 /* every level in one map: sf = snowflake income, snow = other snowflake upgrades, pet, res = refinery, coin = Training */
 function allLv(){const L={};SNOW.forEach(d=>L['sf:'+d.id]=S.snow.lv[d.id]||0);
  EXT.forEach(e=>{if(e.pet)L['pet:'+e.id]=S.snow.pets[e.id].owned?(PETS[e.id]?petLvl(e.id):1):0;else L['snow:'+e.id]=S.snow.ext[e.id]||0});
- REF.forEach(r=>L['res:'+r.id]=S.res.lv[r.id]||0);TRAIN.forEach(t=>L['coin:'+t.id]=S.coin.lv[t.id]||0);return L}
-const keyMax=k=>{const[t,id]=k.split(':');return t==='sf'?SD(id).max:t==='snow'?ED(id).max:t==='pet'?(PETS[id]?20:1):t==='res'?RD(id).max:TD(id).max};
-const keyName=k=>{const[t,id]=k.split(':');return t==='sf'?SD(id).name:t==='snow'||t==='pet'?ED(id).name:t==='res'?BARS[RD(id).bar].replace(/s$/,'')+': '+RD(id).name:TD(id).name};
-const keyEff=k=>{const[t,id]=k.split(':');return t==='snow'||t==='pet'?ED(id).per:t==='res'?RD(id).eff:t==='coin'?TD(id).eff:''};
+ REF.forEach(r=>L['res:'+r.id]=S.res.lv[r.id]||0);TRAIN.forEach(t=>L['coin:'+t.id]=S.coin.lv[t.id]||0);BOONS.forEach(b=>L['boon:'+b.id]=S.boon.lv[b.id]||0);return L}
+const keyMax=k=>{const[t,id]=k.split(':');return t==='sf'?SD(id).max:t==='snow'?ED(id).max:t==='pet'?(PETS[id]?20:1):t==='res'?RD(id).max:t==='boon'?BD(id).max:TD(id).max};
+const keyName=k=>{const[t,id]=k.split(':');return t==='sf'?SD(id).name:t==='snow'||t==='pet'?ED(id).name:t==='res'?BARS[RD(id).bar].replace(/s$/,'')+': '+RD(id).name:t==='boon'?BD(id).name+' (boon)':TD(id).name};
+const keyEff=k=>{const[t,id]=k.split(':');return t==='snow'||t==='pet'?ED(id).per:t==='res'?RD(id).eff:t==='coin'?TD(id).eff:t==='boon'?BD(id).eff+(BD(id).max>1?' per level':''):''};
 const tLocked=t=>!!OTHER[t.id]&&(S.coin.lv[OTHER[t.id]]||0)>0;
 
 /* ---------- snowflake model: stats from your levels, or your typed game stats moved by later levels ---------- */
@@ -246,7 +260,7 @@ const held=i=>{const h=S.res.held[i]||[0,0];return(+h[0]||0)+(+h[1]||0)*ORES[i][
 
 /* ---------- coin model: +% bonuses add into one pot (the bonus the game shows), ×1.20s multiply it (the wiki doesn't say) ---------- */
 const coinPctSum=L=>COIN_FX.reduce((a,[k,p])=>a+p*(L[k]||0),0);
-const xOf=L=>(L['coin:gt']||0)+(+S.coin.cfg.kr?1:0);
+const xOf=L=>(L['coin:gt']||0)+(L['boon:kr']||0);
 function coinPot(L,L0=allLv()){const o=S.ov.coin.P;if(o==null)return coinPctSum(L)/100;
  const p0=S.coin.cfg.incl==='yes'?(1+o/100)/1.2**xOf(L0)-1:o/100;return p0+(coinPctSum(L)-coinPctSum(L0))/100}
 const coinMult=(L,L0=allLv())=>(1+coinPot(L,L0))*1.2**xOf(L);
@@ -255,17 +269,17 @@ const coinCalcShown=L=>S.coin.cfg.incl==='yes'?((1+coinPctSum(L)/100)*1.2**xOf(L
 
 /* ---------- buying and levels ---------- */
 function priceOf(k){const[t,id]=k.split(':'),L=allLv(),l=L[k];
- return t==='sf'?snowPrice(SD(id),l):t==='snow'?extPrice(ED(id),l):t==='pet'?(S.snow.pets[id].owned?NaN:ED(id).cost):t==='res'?refPrice(RD(id),l):tLocked(TD(id))?NaN:tPrice(TD(id),l)}
+ return t==='sf'?snowPrice(SD(id),l):t==='snow'?extPrice(ED(id),l):t==='pet'?(S.snow.pets[id].owned?NaN:ED(id).cost):t==='res'?refPrice(RD(id),l):t==='boon'?NaN:tLocked(TD(id))?NaN:tPrice(TD(id),l)}
 function setLv(k,v){const[t,id]=k.split(':'),mx=keyMax(k),n=Math.max(t==='pet'?1:0,Math.min(mx,Math.round(num(v))));
- if(t==='sf')S.snow.lv[id]=n;else if(t==='snow')S.snow.ext[id]=n;else if(t==='pet')S.snow.pets[id].plvl=n;else if(t==='res')S.res.lv[id]=n;else S.coin.lv[id]=n}
+ if(t==='sf')S.snow.lv[id]=n;else if(t==='snow')S.snow.ext[id]=n;else if(t==='pet')S.snow.pets[id].plvl=n;else if(t==='res')S.res.lv[id]=n;else if(t==='boon')S.boon.lv[id]=n;else S.coin.lv[id]=n}
 /* after a buy, typed game stats move with it, so they keep matching the game */
 function bumpOv(A,B){const o=S.ov,sf=L=>Object.fromEntries(SNOW.map(d=>[d.id,L['sf:'+d.id]]));
  for(const k in o.res)if(o.res[k]!=null)o.res[k]=rnd(oreVal(k,A,B));
  if(o.coin.P!=null)o.coin.P=Math.round(coinShown(A,B)*10)/10;
  const sa=sf(A),sb=sf(B);for(const k in o.snow)if(o.snow[k]!=null)o.snow[k]=rnd(snowVal(k,sa,sb))}
-function buy(k){const[t,id]=k.split(':'),cost=priceOf(k);if(!(cost>0))return;const B=allLv();
+function buy(k){const[t,id]=k.split(':'),cost=priceOf(k),B=allLv();if(t==='boon'?B[k]>=BD(id).max:!(cost>0))return;
  if(t==='sf'||t==='snow'||t==='pet'){C().coinsNow=Math.max(0,Math.round(coins()-cost));C().coinsAt=Date.now()}
- if(t==='sf')S.snow.lv[id]++;else if(t==='snow')S.snow.ext[id]++;else if(t==='pet')S.snow.pets[id]={owned:1,plvl:1};else if(t==='res')S.res.lv[id]++;else S.coin.lv[id]++;
+ if(t==='sf')S.snow.lv[id]++;else if(t==='snow')S.snow.ext[id]++;else if(t==='pet')S.snow.pets[id]={owned:1,plvl:1};else if(t==='res')S.res.lv[id]++;else if(t==='boon'){S.boon.lv[id]++;S.boon.pick=['','','']}else S.coin.lv[id]++;
  bumpOv(allLv(),B);renderAll();save()}
 
 /* ---------- shell ---------- */
@@ -281,7 +295,7 @@ const ovSection=(tab,title,intro,extra='')=>`<section class="band" style="backgr
  <div class="grid" style="margin-top:12px" id="set-${tab}"></div><p class="sm mute" id="ovnote-${tab}"></p>${extra}</div></section>`;
 const elseSection=(tab,what)=>`<section class="band" style="padding-top:0"><div class="wrap">
  <h2>Raised from other tabs</h2><p class="sm mute" style="margin-top:0">These are bought elsewhere but raise your ${what} income. They're here to read; change them on their own tab.</p>
- <div class="scroll"><table class="stack"><thead><tr><th>Upgrade</th><th>Bought on</th><th class="num">Level</th><th class="num">Next level</th><th></th></tr></thead><tbody id="else-${tab}"></tbody></table></div></div></section>`;
+ <div class="scroll"><table class="stack"><thead><tr><th>Upgrade</th><th>On tab</th><th class="num">Level</th><th class="num">Next level</th><th></th></tr></thead><tbody id="else-${tab}"></tbody></table></div></div></section>`;
 function shell(){$('app')?.remove();const t=th();document.documentElement.dataset.skin=C().theme in THEMES&&C().theme!=='default'?C().theme:'';
  document.body.insertAdjacentHTML('afterbegin',`<div id="app">${t.fx?'<div class="fx" aria-hidden="true"></div>':''}
 <section class="band" style="padding-bottom:0"><div class="wrap head">
@@ -356,6 +370,19 @@ ${ovSection('res','Game stats',`Type a stat only if the game shows something dif
 </div></section>
 ${elseSection('coin','coin')}
 ${ovSection('coin','Game stats',`Type your coin bonus if the game shows something different from what your levels give. The worked-out value only counts the event's own bonuses (Training, bar upgrades, Jingle Bug), so the game's number is usually higher.`)}
+</div>
+<div id="v-boon"${C().tab==='boon'?'':' hidden'}>
+<section class="band"><div class="wrap">
+ <h1>Which boon should I take?</h1>
+ <p class="mute" style="margin:6px 0 0">Pick the three boons you're offered. Taking one you already have raises its level. Coin and ore gains are worked out from all your other upgrades; boons that only help in fights show their effect, since fights aren't modelled here.</p>
+ <div class="grid" style="margin-top:14px">${[0,1,2].map(i=>`<label>Choice ${i+1}<select data-pick="${i}"></select></label>`).join('')}<label>What matters most<select data-set="b:goal"><option value="coins">Coin income</option><option value="ore">Ore income</option></select></label></div>
+ <div class="bests" id="bpick" style="margin-top:14px"></div><p class="sm mute" id="bpnote"></p>
+</div></section>
+<section class="band" style="padding-top:0"><div class="wrap">
+ <h2>Your boons</h2><p class="sm" id="bsum" style="margin-top:0"></p>
+ <div class="scroll"><table class="stack"><thead><tr><th>Boon</th><th>Rarity</th><th>Level</th><th>Effect per level</th><th class="num">Next level gives</th></tr></thead><tbody id="blist"></tbody></table></div>
+ <p class="sm mute">Boon list from the event wiki. More boon slots come from the Gem Bar upgrade Unlock a Boon, on the Resources tab.</p>
+</div></section>
 </div>
 <section class="band"><div class="wrap">
  <h2>Export and import</h2>
@@ -478,8 +505,25 @@ function renderCoin(){if(!$('tree'))return;const list=trainList(),L=allLv(),cpm=
  $('tsum').textContent=`Coins to max everything you can still buy: ${fmt(all,0)}${cpm>0?` (about ${dur(all/cpm*60)} at ${fmt(cpm,0)} a minute)`:''}.`;
  renderElse('coin','coin')}
 
+/* ---------- boons tab ---------- */
+function boonGain(id,L,o0,m0){const k='boon:'+id,N={...L,[k]:L[k]+1};return{cg:coinMult(N,L)/m0-1,og:gainOf(ore(N,L).perMin,o0)}}
+function renderBoon(){if(!$('blist'))return;const L=allLv(),o0=ore(L,L).perMin,m0=coinMult(L,L),B=S.boon,goal=B.goal,lv=id=>L['boon:'+id];
+ const gtxt=id=>{const b=BD(id);if(lv(id)>=b.max)return'maxed';const g=boonGain(id,L,o0,m0),t=[g.cg>1e-12?pct(g.cg)+' coins':'',g.og>1e-12?pct(g.og)+' ore':''].filter(Boolean).join(', ');
+  return t||(id==='bellows'?'faster refining (not modelled)':id==='mgrit'||id==='veins'?'no ore income change':'fights only (not modelled)')};
+ document.querySelectorAll('[data-pick]').forEach(sel=>{const i=+sel.dataset.pick;sel.innerHTML='<option value="">–</option>'+RAR.map(r=>`<optgroup label="${r}">${BOONS.filter(b=>b.rar===r).map(b=>`<option value="${b.id}"${B.pick[i]===b.id?' selected':''}${lv(b.id)>=b.max?' disabled':''}>${esc(b.name)}${lv(b.id)?' (Lv '+lv(b.id)+(lv(b.id)>=b.max?', maxed':'')+')':''}</option>`).join('')}</optgroup>`).join('')});
+ const gs=document.querySelector('[data-set="b:goal"]');if(gs)gs.value=goal;
+ const sc=id=>{const g=boonGain(id,L,o0,m0);return goal==='ore'?[g.og,g.cg]:[g.cg,g.og]};
+ const open=[...new Set(B.pick.filter(id=>BD(id)&&lv(id)<BD(id).max))].sort((a,b)=>{const x=sc(a),y=sc(b);return y[0]-x[0]||y[1]-x[1]});
+ const best=open[0],has=best&&sc(best).some(v=>v>1e-12),other=goal==='ore'?'coin':'ore';
+ $('bpick').innerHTML=B.pick.map((id,i)=>{const b=BD(id);if(!b)return'';const l=lv(id),top=has&&id===best;
+  return`<div class="card${top?' top1':''}"><div class="sm"><b>${top?'Best pick':'Choice '+(i+1)}</b> · ${b.rar}</div><div class="big">${esc(b.name)}</div><div class="sm">${esc(b.eff)} · Lv ${l} → ${Math.min(l+1,b.max)} of ${b.max}</div><div>${esc(gtxt(id))}</div>${l<b.max?`<button data-buy="boon:${id}" style="margin-top:auto">Took this</button>`:''}</div>`}).join('');
+ $('bpnote').textContent=!B.pick.some(BD)?'Choose the boons you are offered above.':!has?`None of these raise coin or ore income, so pick by what helps your fights.`:sc(best)[0]>1e-12?`Ranked by ${goal==='ore'?'ore':'coin'} income, then ${other} income. Press Took this on the one you take: it raises its level and clears the picks.`:`None of these raise ${goal==='ore'?'ore':'coin'} income, so this is ranked by ${other} income.`;
+ const n=BOONS.filter(b=>lv(b.id)).length,x=lv('kr');
+ $('bsum').textContent=n?`${n} boon${n>1?'s':''} taken, ${BOONS.reduce((a,b)=>a+lv(b.id),0)} levels in all. Coin income from boons: +${fmt(15*lv('lucky'),0)}% from Lucky Coin${x?", then ×1.20 from King's Ransom":''}.`:'No boons taken yet. Set your levels below.';
+ $('blist').innerHTML=BOONS.map(b=>`<tr id="${rowId('boon:'+b.id)}"><td class="nm">${esc(b.name)}</td><td class="sm">${b.rar}</td><td>${lvIn('boon:'+b.id,lv(b.id),b.max,b.name)}</td><td class="sm mute">${esc(b.eff)}</td><td class="num">${esc(gtxt(b.id))}</td></tr>`).join('')}
+
 /* ---------- read-only: upgrades on other tabs that raise this tab's income ---------- */
-function renderElse(tab,what){const el=$('else-'+tab);if(!el)return;const L=allLv(),keys=[...new Set((what==='ore'?ORE_FX:COIN_FX).map(f=>f[0]))].filter(k=>tabOf(k)!==tab);
+function renderElse(tab,what){const el=$('else-'+tab);if(!el)return;const L=allLv(),keys=[...new Set(what==='ore'?ORE_FX.map(f=>f[0]):[...COIN_FX.map(f=>f[0]),'boon:kr'])].filter(k=>tabOf(k)!==tab);
  const val=N=>what==='ore'?ore(N,L).perMin:coinMult(N,L),base=val(L),TN=Object.fromEntries(TABS);
  el.innerHTML=keys.map(k=>{const t=k.split(':')[0],l=L[k],max=keyMax(k),mx=l>=max,off=t==='pet'&&!l,g=mx||off?0:gainOf(val({...L,[k]:l+1}),base);
   return`<tr><td class="nm">${esc(keyName(k))} <span class="sm mute">${esc(keyEff(k))}</span></td><td class="sm">${TN[tabOf(k)]}${t==='pet'?' (levels by itself)':''}</td>
@@ -490,8 +534,8 @@ const ovCalc=(tab,k)=>tab==='snow'?snowCalc(k,levels()):tab==='res'?oreCalc(k,al
 const ovUse=(tab,k)=>tab==='snow'?snowVal(k,levels()):tab==='res'?oreVal(k,allLv()):coinShown(allLv());
 const SETS={snow:[['c','manual','You also catch this % of the spawns auto catch misses']],
  res:[['rc','roll2','When the field is full, does an ore get a second auto mine roll as it is pushed off?',[['yes','Yes (matched a 42-minute sample within 1%)'],['no','No, one roll on spawn only']]],['rc','unl','Ore types unlocked (1–4)'],['rc','manual','You also tap this % of the ores auto mine misses']],
- coin:[['cc','incl','Does the coin bonus include your ×1.20s (Golden Touch, King\'s Ransom)?',[['yes','Yes (assumed)'],['no','No']]],['cc','kr',"King's Ransom boon owned",[['0','No'],['1','Yes']]],['cc','cpm','Christmas Coins per minute (optional, for Takes)']]};
-const setObj=g=>g==='c'?S.cfg:g==='rc'?S.res.cfg:S.coin.cfg;
+ coin:[['cc','incl','Does the coin bonus include your ×1.20s (Golden Touch, King\'s Ransom)?',[['yes','Yes (assumed)'],['no','No']]],['cc','cpm','Christmas Coins per minute (optional, for Takes)']]};
+const setObj=g=>g==='b'?S.boon:g==='c'?S.cfg:g==='rc'?S.res.cfg:S.coin.cfg;
 function renderOv(){for(const tab of['snow','res','coin']){if(!$('ov-'+tab))continue;
  $('ov-'+tab).innerHTML=OV[tab].map(([k,l])=>{const o=S.ov[tab][k];return`<tr><td>${esc(l)}</td><td class="num">${fmt(ovCalc(tab,k),2)}</td>
   <td><input class="w-c" type="number" step="any" min="0" data-ov="${tab}:${k}" value="${o==null?'':esc(o)}" placeholder="use levels" aria-label="${esc(l)} shown in the game"></td><td class="num"${o!=null?' style="font-weight:700"':''}>${fmt(ovUse(tab,k),2)}</td></tr>`}).join('');
@@ -528,9 +572,10 @@ function summary(){const{now,list}=analyse(),c=C(),r=rate(),L=allLv(),o=ore(L,L)
   `Spawn ${fmt(o.T,2)}s, auto mine ${fmt(o.a*100,1)}% a roll (${S.res.cfg.roll2==='no'?'one roll':'two rolls'}, ${fmt(o.am*100,1)}% mined), golden ${fmt(o.g*100,1)}% x${o.G}; typed game stats: ${ovs('res')}`,
   '| Bar upgrade | Paid in | Level | Next cost | Gain | Per 100 bars |','|---|---|---|---|---|---|',
   ...refList().map(x=>`| ${x.r.name} | ${BARS[x.r.bar]} | ${x.l}/${x.r.max} | ${x.mx?'-':fmt(x.cost,0)} | ${x.kind?pct(x.g,3)+' '+x.kind:'-'} | ${isFinite(x.per)?fmt(x.per*100,3)+'%':'-'} |`),'',
-  `COINS: income x${fmt(coinMult(L,L),3)} of base; coin bonus ${fmt(coinShown(L),1)}% (typed: ${ovs('coin')}; includes x1.20s: ${S.coin.cfg.incl}); King's Ransom ${S.coin.cfg.kr?'yes':'no'}; coins per minute ${S.coin.cfg.cpm||'unknown'}`,
+  `COINS: income x${fmt(coinMult(L,L),3)} of base; coin bonus ${fmt(coinShown(L),1)}% (typed: ${ovs('coin')}; includes x1.20s: ${S.coin.cfg.incl}); King's Ransom ${L['boon:kr']?'yes':'no'}; coins per minute ${S.coin.cfg.cpm||'unknown'}`,
   '| Training | Level | Next cost | Gain | Per 10,000 |','|---|---|---|---|---|',
   ...trainList().filter(x=>x.l>0||x.cg>1e-12||x.og>1e-12).map(x=>`| ${x.t.name} | ${x.l}/${x.t.max} | ${x.mx?'-':x.lk?'locked':fmt(x.cost,0)} | ${[x.cg>1e-12?pct(x.cg,3)+' coins':'',x.og>1e-12?pct(x.og,3)+' ore':''].filter(Boolean).join(', ')||'-'} | ${[isFinite(x.pc)?fmt(x.pc*100,3)+'% coins':'',isFinite(x.po)?fmt(x.po*100,3)+'% ore':''].filter(Boolean).join(', ')||'-'} |`),
+  '','BOONS: '+(BOONS.filter(b=>S.boon.lv[b.id]).map(b=>`${b.name} ${S.boon.lv[b.id]}/${b.max}`).join(', ')||'none'),
   '','Model: snowflake income = caught share x spawn speed x (1 + gold%(G-1) + gold% x rainbow% x G(R-1)); ore income = 60/spawn time x mined share x (1 + golden%(G-1)); coin income = (1 + sum of +% bonuses) x 1.2 per x1.20.',
   '','Backup (paste into Import backup to restore):','```json',backup(),'```');return lines.join('\n')}
 async function copyOut(text,what){const box=$('io');box.value=text;
@@ -542,7 +587,7 @@ function importBackup(){const raw=$('io').value.trim(),msg=$('iomsg'),m=raw.matc
  const tab=C().tab;S=build(N);S.cfg.tab=tab;redraw();save();msg.textContent='Backup imported.'}
 
 /* ---------- drawing and events ---------- */
-function renderAll(){renderShop();renderResults();renderExt();renderBudget();renderPlan();renderRes();renderHeld();renderCoin();renderOv();tick()}
+function renderAll(){renderShop();renderResults();renderExt();renderBudget();renderPlan();renderRes();renderHeld();renderCoin();renderBoon();renderOv();tick()}
 function redraw(){shell();renderAll()}
 function go(k){const tab=tabOf(k);C().tab=tab;TABS.forEach(([t])=>$('v-'+t).hidden=t!==tab);document.querySelectorAll('[data-tab]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.tab===tab));
  const row=$(rowId(k));if(row){row.scrollIntoView({block:'center',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});row.classList.remove('flash');void row.offsetWidth;row.classList.add('flash')}save()}
@@ -551,6 +596,7 @@ function edit(t){const d=t.dataset;
  if(d.lv)setLv(d.lv,t.value);
  else if(d.ov){const[tab,k]=d.ov.split(':');S.ov[tab][k]=t.value===''||!isFinite(+t.value)?null:+t.value}
  else if(d.set){const[g,k]=d.set.split(':'),o=setObj(g);o[k]=t.tagName==='SELECT'?(k==='kr'?+t.value:t.value):Math.max(0,num(t.value))}
+ else if(d.pick){S.boon.pick[+d.pick]=t.value}
  else if(d.held){const[i,j]=d.held.split(':').map(Number);S.res.held[i][j]=Math.max(0,num(t.value))}
  else if(d.c)C()[d.c]=Math.max(0,num(t.value));
  else if(t.id==='eventEnd')C().eventEnd=t.value;
