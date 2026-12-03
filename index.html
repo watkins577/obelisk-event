@@ -241,7 +241,7 @@ function eta(cost){if(!(cost>0))return'–';const need=cost-coins();if(need<=0)r
 
 /* ---------- ore model ---------- */
 const oreSum=(k,L)=>ORE_FX.reduce((a,[key,kk,per])=>a+(kk===k?per*(L[key]||0):0),0);
-const ORE_BASE={auto:10,gold:0,tap:1,field:10}; /* auto mine starts at 10% (your 34% = 10 + Bauble Bars 10 + Elf Employees 7.5 + Family Business 2.5 + Titan's Grip 4); tap and field bases are guesses that don't change ore income */
+const ORE_BASE={auto:10,gold:0,tap:1,field:8}; /* auto mine starts at 10% (your 34% = 10 + Bauble Bars 10 + Elf Employees 7.5 + Family Business 2.5 + Titan's Grip 4); tap starts at 1 and field at 8 (both fit your game stats); neither changes ore income */
 /* spawn time = (10s − seconds off) ÷ (1 + rate %): a base of 10s fits a reported 7.4s at −2.2s and +6% */
 function oreCalc(k,L){if(k==='T')return Math.max(.5,(10-oreSum('time',L))/(1+oreSum('rate',L)/100));if(k==='G')return 5;return ORE_BASE[k]+oreSum(k,L)}
 function oreVal(k,L,L0=allLv()){const o=S.ov.res[k];if(o==null)return oreCalc(k,L);
@@ -350,7 +350,7 @@ ${ovSection('snow','Game stats',`Type a stat only if the game shows something di
  <p class="sm mute">Prices follow the event wiki's tables. <b>Takes</b> is how long that ore takes to make the bars at your current rate (Gem Bars come from gems). Tap damage and field size don't change ore income: auto mine decides, not tapping.</p>
 </div></section>
 ${elseSection('res','ore')}
-${ovSection('res','Game stats',`Type a stat only if the game shows something different from what your levels give. Auto mine starts at 10% and tap damage at 1, which both fit your game stats; field size starting at 10 is a guess. Tap damage and field size don't change ore income.`,`
+${ovSection('res','Game stats',`Type a stat only if the game shows something different from what your levels give. Auto mine starts at 10%, tap damage at 1 and field size at 8, which all fit your game stats. Tap damage and field size don't change ore income.`,`
  <h2 style="margin-top:22px">Measure your ore income</h2>
  <p class="sm mute" style="margin-top:0">If you've already counted what you gained over a while, type the gains into the table, the minutes beside the buttons, and press <b>Use as gains</b>. Otherwise type what you hold of each ore and its bar, press <b>Start sample</b>, play as usual, then type what you hold again and press <b>End sample</b>. Bars count as the ores that went into them. Ores waiting in a refining queue aren't in either number, so start and end with the queues in a similar state.</p>
  <div class="scroll"><table><thead><tr><th>Ore</th><th>Ores</th><th>Bars</th><th class="num">At start</th></tr></thead><tbody id="rheld"></tbody></table></div>
