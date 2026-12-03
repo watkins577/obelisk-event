@@ -279,8 +279,12 @@ function renderResults(){const{now,list}=analyse(),c=C();
  const pay=x=>isFinite(x.pb)?` · pays back in ${dur(x.pb*60)}`:'';
  $('best').innerHTML=!b&&ok.length?`<div class="sm"><b>Best next buy</b></div><div class="big">Nothing</div><div>No upgrade would pay for itself before the event ends. Keep your ${esc(w(2))} for other things.</div>`:b?`<div class="sm"><b>Best next buy</b></div><div class="big">${esc(b.u.name)}</div>
   <div>+${fmt(b.gain*100,2)}% income for ${fmt(b.cost,0)} ${w(2)}</div><div class="sm">${fmt(b.per,3)}% per 1,000 ${w(2)}${pay(b)}</div><div class="sm"><b data-eta="${b.u.id}"></b></div>
-  ${(()=>{const r2=ok.filter(x=>!x.late)[1];return r2?`<div class="sm" style="margin-top:auto">Runner-up: ${esc(r2.u.name)}, ${fmt(b.per/Math.max(r2.per,1e-9),2)}× less efficient</div>`:''})()}`:'<div class="big">Enter costs</div>';
- $('rank').innerHTML=[...ok,...list.filter(x=>!isFinite(x.per))].map(x=>`<div class="row"${x.late?' style="opacity:.5"':''}><span>${esc(x.u.name)}${x.late?'<span class="sm"> (too late)</span>':''}</span>
+  ${(()=>{const r2=ok.filter(x=>!x.late)[1];return r2?`<div class="sm" style="margin-top:auto">Runner-up: ${esc(r2.u.name)}, ${fmt(b.per/Math.max(r2.per,1e-9),2)}× less efficient</div>`:''})()}`
+  :list.every(x=>maxed(x.u))?`<div class="sm"><b>Best next buy</b></div><div class="big">All maxed</div><div>Every income upgrade is at its cap. Spend your ${esc(w(2))} on other upgrades and pets below.</div>`:'<div class="big">Enter costs</div>';
+ /* maxed upgrades drop out of the bars */
+ const open=list.filter(x=>!maxed(x.u));
+ $('rank').innerHTML=open.length?'':`<p class="mute">Nothing left to rank: every income upgrade is maxed.</p>`;
+ if(open.length)$('rank').innerHTML=[...ok,...open.filter(x=>!isFinite(x.per))].map(x=>`<div class="row"${x.late?' style="opacity:.5"':''}><span>${esc(x.u.name)}${x.late?'<span class="sm"> (too late)</span>':''}</span>
   <div class="bar"><i class="${cls[x.u.id]||''}" style="width:${isFinite(x.per)?Math.max(1,x.per/max*100):0}%"></i></div>
   <span class="num">${isFinite(x.per)?fmt(x.per,3)+'%':maxed(x.u)?'owned':'no cost'}</span></div>`).join('');
  const rm=list.find(x=>x.u.id==='rm'),rb=U('rb');
