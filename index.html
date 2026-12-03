@@ -162,7 +162,7 @@ const tabOf=k=>({sf:'snow',snow:'snow',pet:'snow',res:'res',coin:'coin',boon:'bo
 /* game stats you can type in at the bottom of each tab: blank uses the value worked out from your levels */
 const OV={snow:[['auto','Auto catch %'],['tLo','Spawn time, shortest (s)'],['tHi','Spawn time, longest (s)'],['gold','Golden chance %'],['G','Golden multiplier ×'],['rb','Rainbow chance %'],['R','Rainbow multiplier ×']],
  res:[['T','Resource spawn time (s)'],['auto','Auto mine % (each roll)'],['gold','Golden resource chance %'],['G','Golden multiplier ×'],['tap','Tap damage'],['field','Max resources on field']],
- coin:[['P','Coin bonus %']]};
+ coin:[['P','Coin income % (total, as the game shows it)']]};
 
 /* ---------- themes ---------- */
 const ico=(inner,vb='-12 -12 24 24')=>`<svg class="flake" viewBox="${vb}" aria-hidden="true">${inner}</svg>`;
@@ -174,7 +174,7 @@ const THEMES={
 
 /* ---------- state ---------- */
 function freshState(){return{v:2,cfg:{tab:'snow',theme:'christmas',words:{christmas:'snowflakes'},eventEnd:'2027-01-01T00:00',planN:10,coinsNow:0,coinsAt:0,cpmObs:0,manual:0},
- snow:{lv:{},ext:{},pets:{}},res:{lv:{},cfg:{roll2:'yes',unl:4,manual:0},held:ORES.map(()=>[0,0]),samp:null,meas:null},coin:{lv:{},cfg:{incl:'yes',cpm:0}},boon:{lv:{},pick:['','',''],goal:'coins'},ov:{snow:{},res:{},coin:{}},t:0}}
+ snow:{lv:{},ext:{},pets:{}},res:{lv:{},cfg:{roll2:'yes',unl:4,manual:0},held:ORES.map(()=>[0,0]),samp:null,meas:null},coin:{lv:{},cfg:{cpm:0}},boon:{lv:{},pick:['','',''],goal:'coins'},ov:{snow:{},res:{},coin:{}},t:0}}
 let S=freshState();
 /* builds a clean state from a save, a backup or an older version of this page (only known fields, all checked) */
 function build(N){N=N&&typeof N==='object'?N:{};const F=freshState(),cl=(v,a,b)=>Math.max(a,Math.min(b,Math.round(num(v)))),obj=v=>v&&typeof v==='object'&&!Array.isArray(v)?v:{};
@@ -193,7 +193,7 @@ function build(N){N=N&&typeof N==='object'?N:{};const F=freshState(),cl=(v,a,b)=
  REF.forEach(r=>F.res.lv[r.id]=cl(rl[r.id]??ob[OLDBAR[r.id]],0,r.max));
  const cv=obj(obj(N.coin).lv);TRAIN.forEach(t=>F.coin.lv[t.id]=cl(cv[t.id]??oldRes[t.id],0,t.max));
  const rc=obj(nr.cfg);F.res.cfg={roll2:rc.roll2==='no'?'no':'yes',unl:cl(rc.unl??4,1,4),manual:Math.max(0,Math.min(100,num(rc.manual)))};
- const cc=obj(obj(N.coin).cfg);F.coin.cfg={incl:cc.incl==='no'?'no':'yes',cpm:Math.max(0,num(cc.cpm))};
+ const cc=obj(obj(N.coin).cfg);F.coin.cfg={cpm:Math.max(0,num(cc.cpm))};
  const nb=obj(N.boon),bl=obj(nb.lv),pk=Array.isArray(nb.pick)?nb.pick:[];BOONS.forEach(b=>F.boon.lv[b.id]=cl(bl[b.id]??(b.id==='kr'&&+cc.kr?1:0),0,b.max));
  F.boon.pick=[0,1,2].map(i=>BD(pk[i])?pk[i]:'');F.boon.goal=nb.goal==='ore'?'ore':'coins';
  if(Array.isArray(nr.held))F.res.held=ORES.map((o,i)=>{const x=Array.isArray(nr.held[i])?nr.held[i]:[];return[Math.max(0,num(x[0])),Math.max(0,num(x[1]))]});
@@ -261,11 +261,12 @@ const held=i=>{const h=S.res.held[i]||[0,0];return(+h[0]||0)+(+h[1]||0)*ORES[i][
 /* ---------- coin model: +% bonuses add into one pot (the bonus the game shows), ×1.20s multiply it (the wiki doesn't say) ---------- */
 const coinPctSum=L=>COIN_FX.reduce((a,[k,p])=>a+p*(L[k]||0),0);
 const xOf=L=>(L['coin:gt']||0)+(L['boon:kr']||0);
+/* the game's coin % is total income against base: (1 + bonuses) × 1.20 per ×1.20, so 618% = ×6.18 (this matched 618% exactly) */
 function coinPot(L,L0=allLv()){const o=S.ov.coin.P;if(o==null)return coinPctSum(L)/100;
- const p0=S.coin.cfg.incl==='yes'?(1+o/100)/1.2**xOf(L0)-1:o/100;return p0+(coinPctSum(L)-coinPctSum(L0))/100}
+ return o/100/1.2**xOf(L0)-1+(coinPctSum(L)-coinPctSum(L0))/100}
 const coinMult=(L,L0=allLv())=>(1+coinPot(L,L0))*1.2**xOf(L);
-const coinShown=(L,L0=allLv())=>S.coin.cfg.incl==='yes'?(coinMult(L,L0)-1)*100:coinPot(L,L0)*100;
-const coinCalcShown=L=>S.coin.cfg.incl==='yes'?((1+coinPctSum(L)/100)*1.2**xOf(L)-1)*100:coinPctSum(L);
+const coinShown=(L,L0=allLv())=>coinMult(L,L0)*100;
+const coinCalcShown=L=>(1+coinPctSum(L)/100)*1.2**xOf(L)*100;
 
 /* ---------- buying and levels ---------- */
 function priceOf(k){const[t,id]=k.split(':'),L=allLv(),l=L[k];
@@ -369,7 +370,7 @@ ${ovSection('res','Game stats',`Type a stat only if the game shows something dif
  <p class="sm mute">Prices are from the event wiki and match all its totals. The wiki doesn't say which tier each upgrade sits in (tiers unlock at waves 6, 9, 13, 15, 18 and 22), and doesn't list the effects of the last eight yet.</p>
 </div></section>
 ${elseSection('coin','coin')}
-${ovSection('coin','Game stats',`Type your coin bonus if the game shows something different from what your levels give. The worked-out value only counts the event's own bonuses (Training, bar upgrades, Jingle Bug), so the game's number is usually higher.`)}
+${ovSection('coin','Game stats',`The game's coin % is your total coin income against base: every +% bonus adds into one total, then Golden Touch and King's Ransom multiply it by 1.20 each. Type it only if the game shows something different from your levels; check your Jingle Bug level first, since it levels up by itself.`)}
 </div>
 <div id="v-boon"${C().tab==='boon'?'':' hidden'}>
 <section class="band"><div class="wrap">
@@ -497,7 +498,7 @@ function renderCoin(){if(!$('tree'))return;const list=trainList(),L=allLv(),cpm=
  const card=(title,key,g,what)=>{const b=list.filter(x=>isFinite(x[key])).sort((p,q)=>q[key]-p[key])[0];
   return`<div class="card${b?' top1':''}"><div class="sm"><b>${title}</b></div>${b?`<div class="big">${esc(b.t.name)}</div><div>${pct(b[g])} ${what} for ${fmt(b.cost,0)}</div><div class="sm">${b.takes&&b.takes!=='–'?'Takes '+esc(b.takes)+' of income':''}${b.t.req?' · needs '+esc(b.t.req):''}</div>`:`<div class="big">Nothing</div><div class="sm">Nothing left here raises ${what} income.</div>`}</div>`};
  $('cbest').innerHTML=card('Best for coin income','pc','cg','coins')+card('Best for ore income','po','og','ore');
- const x=xOf(L);$('cnote').textContent=`Coin income now: ×${fmt(coinMult(L,L),2)} of base (bonus pot ${fmt(coinPot(L,L)*100,1)}%${x?`, then ×1.20${x>1?' twice':''}`:''}). The wiki doesn't say how coin bonuses combine: +% bonuses are taken to add into one pot and ×1.20s to multiply it.`;
+ const x=xOf(L);$('cnote').textContent=`Coin income now: ×${fmt(coinMult(L,L),2)} of base (bonus pot ${fmt(coinPot(L,L)*100,1)}%${x?`, then ×1.20${x>1?' twice':''}`:''}). +% bonuses add into one pot and each ×1.20 multiplies it, which matches the game's coin %.`;
  let all=0;$('tree').innerHTML=list.map(x=>{all+=x.tm;const gains=[x.cg>1e-12?pct(x.cg)+' coins':'',x.og>1e-12?pct(x.og)+' ore':''].filter(Boolean).join(', ');
   return`<tr id="${rowId(x.k)}"${x.lk?' style="opacity:.5"':''}><td class="nm">${esc(x.t.name)} <span class="sm mute">${x.t.eff?esc(x.t.eff):'effect not on the wiki yet'}${x.lk?' · you took '+esc(TD(OTHER[x.t.id]).name):x.t.req?' · needs '+esc(x.t.req):''}</span></td>
   <td>${lvIn(x.k,x.l,x.t.max,x.t.name)}</td><td class="num">${x.mx?'–':x.lk?'locked':fmt(x.cost,0)}</td><td class="num">${x.mx||x.lk?'–':fmt(x.tm,0)}</td>
@@ -534,7 +535,7 @@ const ovCalc=(tab,k)=>tab==='snow'?snowCalc(k,levels()):tab==='res'?oreCalc(k,al
 const ovUse=(tab,k)=>tab==='snow'?snowVal(k,levels()):tab==='res'?oreVal(k,allLv()):coinShown(allLv());
 const SETS={snow:[['c','manual','You also catch this % of the spawns auto catch misses']],
  res:[['rc','roll2','When the field is full, does an ore get a second auto mine roll as it is pushed off?',[['yes','Yes (matched a 42-minute sample within 1%)'],['no','No, one roll on spawn only']]],['rc','unl','Ore types unlocked (1–4)'],['rc','manual','You also tap this % of the ores auto mine misses']],
- coin:[['cc','incl','Does the coin bonus include your ×1.20s (Golden Touch, King\'s Ransom)?',[['yes','Yes (assumed)'],['no','No']]],['cc','cpm','Christmas Coins per minute (optional, for Takes)']]};
+ coin:[['cc','cpm','Christmas Coins per minute (optional, for Takes)']]};
 const setObj=g=>g==='b'?S.boon:g==='c'?S.cfg:g==='rc'?S.res.cfg:S.coin.cfg;
 function renderOv(){for(const tab of['snow','res','coin']){if(!$('ov-'+tab))continue;
  $('ov-'+tab).innerHTML=OV[tab].map(([k,l])=>{const o=S.ov[tab][k];return`<tr><td>${esc(l)}</td><td class="num">${fmt(ovCalc(tab,k),2)}</td>
@@ -572,7 +573,7 @@ function summary(){const{now,list}=analyse(),c=C(),r=rate(),L=allLv(),o=ore(L,L)
   `Spawn ${fmt(o.T,2)}s, auto mine ${fmt(o.a*100,1)}% a roll (${S.res.cfg.roll2==='no'?'one roll':'two rolls'}, ${fmt(o.am*100,1)}% mined), golden ${fmt(o.g*100,1)}% x${o.G}; typed game stats: ${ovs('res')}`,
   '| Bar upgrade | Paid in | Level | Next cost | Gain | Per 100 bars |','|---|---|---|---|---|---|',
   ...refList().map(x=>`| ${x.r.name} | ${BARS[x.r.bar]} | ${x.l}/${x.r.max} | ${x.mx?'-':fmt(x.cost,0)} | ${x.kind?pct(x.g,3)+' '+x.kind:'-'} | ${isFinite(x.per)?fmt(x.per*100,3)+'%':'-'} |`),'',
-  `COINS: income x${fmt(coinMult(L,L),3)} of base; coin bonus ${fmt(coinShown(L),1)}% (typed: ${ovs('coin')}; includes x1.20s: ${S.coin.cfg.incl}); King's Ransom ${L['boon:kr']?'yes':'no'}; coins per minute ${S.coin.cfg.cpm||'unknown'}`,
+  `COINS: income x${fmt(coinMult(L,L),3)} of base; game coin % ${fmt(coinShown(L),1)} (typed: ${ovs('coin')}); King's Ransom ${L['boon:kr']?'yes':'no'}; coins per minute ${S.coin.cfg.cpm||'unknown'}`,
   '| Training | Level | Next cost | Gain | Per 10,000 |','|---|---|---|---|---|',
   ...trainList().filter(x=>x.l>0||x.cg>1e-12||x.og>1e-12).map(x=>`| ${x.t.name} | ${x.l}/${x.t.max} | ${x.mx?'-':x.lk?'locked':fmt(x.cost,0)} | ${[x.cg>1e-12?pct(x.cg,3)+' coins':'',x.og>1e-12?pct(x.og,3)+' ore':''].filter(Boolean).join(', ')||'-'} | ${[isFinite(x.pc)?fmt(x.pc*100,3)+'% coins':'',isFinite(x.po)?fmt(x.po*100,3)+'% ore':''].filter(Boolean).join(', ')||'-'} |`),
   '','BOONS: '+(BOONS.filter(b=>S.boon.lv[b.id]).map(b=>`${b.name} ${S.boon.lv[b.id]}/${b.max}`).join(', ')||'none'),
