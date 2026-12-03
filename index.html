@@ -59,6 +59,7 @@ label{display:flex;flex-direction:column;gap:4px;font-size:14px;font-weight:700}
 .hist td,.hist th{padding:4px 6px;font-size:14px}.hist button{min-height:32px;padding:2px 8px;font-size:13px}
 .status{font-size:13px}
 .scroll{overflow-x:auto}
+.waves tr.got td{opacity:.55}.waves tr.nx td{font-weight:700}.gift{font-size:32px;margin:6px 0}
 @media(max-width:820px){.top{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:600px){.row{grid-template-columns:7em minmax(0,1fr) 6.2em;font-size:14px}
  .stack thead{display:none}.stack tr{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:12px 0;border-bottom:1px solid var(--line)}.stack td{border:0;padding:0}.stack td.nm{grid-column:1/-1;font-weight:700}.w-l,.w-c{width:100%}}
@@ -72,18 +73,21 @@ function freshState(){const up=(id,name,base,ratio,max)=>({id,name,lvl:0,cost:ba
  const ex=(id,name,per,base,max)=>({id,name,per,lvl:0,max,cost:base,hist:[],base,ratio:1.4,wiki:1});
  const one=(id,name,per,cost,tag)=>({id,name,per,pet:1,...(tag?{tag}:{}),owned:0,cost,hist:[],wiki:1});
  return{ups:[up('auto','Auto catch',10,1.4,25),up('spawn','Spawn rate',10,1.25,20),up('gold','Golden chance',100,1.4,15),up('gm','Golden multiplier',250,1.4,10),
-   up('rb','Rainbow chance',500,1.4,10),up('rm','Rainbow multiplier',1000,1.4,15),{id:'burst',name:'Bonus spawns',lvl:0,max:1,cost:2500,hist:[]}],
+   up('rb','Rainbow chance',500,1.4,10),up('rm','Rainbow multiplier',1000,1.4,15),{id:'burst',name:'Blizzard',lvl:0,max:1,cost:2500,hist:[]}],
   ext:[ex('atk','Attack damage','+2 attack damage',600,20),ex('tap','Resource tap damage','+1 resource tap damage',100,10),ex('hp','Max health','+6 max health',150,25),ex('crit','Crit damage','+0.02× crit damage',800,20),
    one('jingle','Jingle Bug','Pet: +5% coin income per level (not snowflakes)',500),one('coal','Coal Sprite','Pet: +0.5% golden resource chance per level',3000),one('snowball','Snowball','One-off: every 10 snowflakes, your snowball deals 2× damage',100,'one-off')],
   /* spawn time 12–20s at level 0: the game's 6–10s cap at level 20 (rate ×2) */
-  cfg:{burstPer:0.5,burstCount:10,burstChain:'chain',coinsNow:0,coinsAt:0,cpmObs:0,autoBase:0,autoPer:4,manual:0,spawnPer:5,spawnModel:'rate',obsLo:12,obsHi:20,
+  cfg:{burstPer:0.5,burstCount:9,burstChain:'nochain',blizz:1,wave:0,giftAt:0,giftSf:0,coinsNow:0,coinsAt:0,cpmObs:0,autoBase:0,autoPer:4,manual:0,spawnPer:5,spawnModel:'rate',obsLo:12,obsHi:20,
    goldPer:2,gmBase:5,gmPer:1,rbPer:1,rmBase:5,rmPer:1,coinsPerCatch:1,theme:'christmas',words:{christmas:'snowflakes'},planN:10,eventEnd:'2027-01-01T00:00'},capsSet:1}}
 let S=JSON.parse(document.getElementById('state').textContent);
 if(!Array.isArray(S.ups))S=freshState();
 try{const l=localStorage.getItem('upgcalc');if(l){const L=JSON.parse(l);if(L.t>(S.t||0))S=L}}catch(e){}
 /* bring older saves (and imported backups) up to date */
-function migrate(S){S.cfg={burstPer:0.5,burstCount:10,burstChain:'chain',coinsNow:0,coinsAt:0,cpmObs:0,...S.cfg};
- if(!S.ups.some(u=>u.id==='burst'))S.ups.push({id:'burst',name:'Bonus spawns',lvl:0,max:1,cost:2500,hist:[[0,2500]]});
+function migrate(S){S.cfg={burstPer:0.5,burstCount:10,burstChain:'chain',coinsNow:0,coinsAt:0,cpmObs:0,wave:0,giftAt:0,giftSf:0,...S.cfg};
+ if(!S.ups.some(u=>u.id==='burst'))S.ups.push({id:'burst',name:'Blizzard',lvl:0,max:1,cost:2500,hist:[[0,2500]]});
+ /* Bonus spawns is the game's Blizzard: 10 fall but only 10 fit on screen, so about 9 extra per trigger (the wiki's "9 extra every 200"), no chaining */
+ S.ups.forEach(u=>{if(u.id==='burst'&&u.name==='Bonus spawns')u.name='Blizzard'});
+ if(!S.cfg.blizz){if(+S.cfg.burstCount===10&&S.cfg.burstChain==='chain'){S.cfg.burstCount=9;S.cfg.burstChain='nochain'}S.cfg.blizz=1}
  if(S.cfg.theme==='winter')S.cfg.theme='christmas';
  /* price formulas found from logged prices: cost = round(base × ratio^level) */
  const F0={auto:[10,1.4],spawn:[10,1.25],gold:[100,1.4],gm:[250,1.4],rb:[500,1.4],rm:[1000,1.4]};
@@ -107,6 +111,7 @@ function migrate(S){S.cfg={burstPer:0.5,burstCount:10,burstChain:'chain',coinsNo
  S.ext.forEach(e=>{if(XF[e.id]&&e.base==null){e.base=XF[e.id];e.ratio=1.4}
   if(e.id==='jingle'){if(!e.wiki&&+e.cost===150)e.cost=500;e.per='Pet: +5% coin income per level (not snowflakes)'}
   if(e.id==='coal')e.per='Pet: +0.5% golden resource chance per level';e.wiki=1});
+ S.ext.forEach(e=>{if((e.id==='jingle'||e.id==='coal')&&e.plvl==null)e.plvl=1});
  if(!S.ext.some(e=>e.id==='snowball'))S.ext.push({id:'snowball',name:'Snowball',per:'One-off: every 10 snowflakes, your snowball deals 2× damage',pet:1,tag:'one-off',owned:0,cost:100,hist:[],wiki:1});
  return S}
 migrate(S);
@@ -188,6 +193,22 @@ function shell(){document.getElementById('app')?.remove();const t=th();document.
  <p class="mute sm" style="margin-top:0">These cost ${esc(w(2))} but don't raise your ${esc(w(1))} income, so they're not in the ranking or the plan above. Press <b>Bought</b> after buying to log the price and fill in the next one. Prices follow the event wiki: level 0 price × 1.4 per level, which matches the wiki's totals exactly.</p>
  <div class="best" style="margin-bottom:14px;padding:18px" id="budget"></div>
  <table class="stack"><thead><tr><th>Upgrade</th><th>Level</th><th>Next cost</th><th>Effect</th><th>Prices seen</th><th class="num">Cost to max</th><th class="num">ETA</th><th></th></tr></thead><tbody id="ext"></tbody></table>
+ <p class="sm mute">Pets level up by themselves: Jingle Bug on monster kills, Coal Sprite on ore nodes mined. The odds are from the event wiki (each level is 1.3× rarer than the one before).</p>
+</div></section>
+<section class="band" style="padding-top:0"><div class="wrap">
+ <h2>Gifts and wave rewards</h2>
+ <div class="cards" style="margin-bottom:16px"><div class="card"><h3>Gift timer</h3>
+  <p class="sm mute" style="margin:0">One gift waits at a time. Claiming it starts a 2-hour timer to the next one, which keeps running while you're offline.</p>
+  <div class="big gift" id="giftNext"></div><p class="sm" id="giftInfo" style="margin:0 0 10px"></p>
+  <button data-gift="now">I claimed a gift just now</button>
+ </div><div class="card"><div class="grid" style="grid-template-columns:minmax(0,1fr)">
+  <label>Or: next gift ready in (minutes)<input type="number" min="0" max="120" step="1" id="giftIn" placeholder="0–120"></label>
+  <label>${esc(w(3))} per gift (optional: the wiki doesn't list what gifts hold)<input type="number" min="0" step="any" data-c="giftSf" value="${C().giftSf||''}" placeholder="unknown"></label>
+  <label>Highest wave reached<input type="number" min="0" max="100" step="1" data-c="wave" value="${esc(C().wave)}"></label>
+ </div></div></div>
+ <p class="sm" id="waveInfo" style="margin:0 0 10px"></p>
+ <div class="scroll"><table class="hist waves"><thead><tr><th>Wave</th><th>World 1</th><th>World 2</th><th>World 3</th><th>World 4</th></tr></thead><tbody id="waves"></tbody></table></div>
+ <p class="sm mute">Milestone rewards from the event wiki, one column per world. The wiki says that if you unlock a further world while on the event, its extra rewards are given too.</p>
 </div></section>
 <section class="band" style="background:var(--card)"><div class="wrap">
  <h2>Assumptions (change these as you learn the real rules)</h2>
@@ -220,13 +241,13 @@ const cfgDefs=[['autoBase','Auto catch base %'],['autoPer','Auto catch % per lev
  ['obsLo','Spawn time now: min seconds'],['obsHi','Spawn time now: max seconds'],
  ['goldPer','Golden chance % per level'],['gmBase','Golden multiplier at level 0'],['gmPer','Golden multiplier per level'],
  ['rbPer','Rainbow chance % per level'],['rmBase','Rainbow multiplier at level 0'],['rmPer','Rainbow multiplier per level'],
- ['burstPer','Bonus spawn chance % per catch'],['burstCount','Bonus spawns per trigger'],
- ['burstChain','Can bonus spawns trigger more?',[['chain','Yes, they can chain'],['nochain','No, only normal spawns trigger it']]],
+ ['burstPer','Blizzard chance % per catch'],['burstCount','Blizzard: extra spawns per trigger (10 fall, max 10 on screen, so about 9)'],
+ ['burstChain','Can Blizzard spawns start another Blizzard?',[['chain','Yes, they can chain'],['nochain','No, only normal spawns start it']]],
  ['coinsPerCatch','{C} per normal catch (optional, for payback time)']];
 function renderCfg(){$('cfg').innerHTML=cfgDefs.map(([k,l,o])=>`<label>${esc(l.replace('{C}',w(3)))}${o?`<select data-c="${k}">${o.map(([v,t])=>`<option value="${v}"${C()[k]===v?' selected':''}>${esc(t)}</option>`).join('')}</select>`:`<input type="number" step="any" data-c="${k}" value="${esc(C()[k])}">`}</label>`).join('')}
 
 /* ---------- ETA ---------- */
-/* the observed spawn time covers normal spawns only, so Bonus spawns' extra spawns are added on top */
+/* the observed spawn time covers normal spawns only, so Blizzard's extra spawns are added on top */
 /* income per minute at levels L: the observed spawn time is for your current spawn level, so other spawn levels scale it */
 function rateAt(L){const c=C(),p=parts(L),p0=parts(levels());
  if(c.cpmObs>0)return p0.inc>0?c.cpmObs*p.inc/p0.inc:c.cpmObs;
@@ -247,6 +268,7 @@ function tick(){const r=rate();
   +(isFinite(T)?(T>0?` The event ends in ${dur(T*60)}.`:' The event has ended.'):'');
  S.ups.forEach(u=>{const e=$('e-'+u.id);if(e)e.textContent=eta(u)});
  (S.ext||[]).forEach((e,i)=>{const el=$('xe-'+i);if(el)el.textContent=extDone(e)?(e.pet?'Owned':'Maxed'):+e.cost>0?eta({cost:e.cost}):'Enter cost'});
+ giftTick();
  document.querySelectorAll('[data-eta]').forEach(el=>{const t=eta(U(el.dataset.eta));el.textContent=t==='Ready now'?'You can afford it now':t==='Need income'?'':'Affordable in '+t})}
 setInterval(tick,1000);
 
@@ -259,20 +281,60 @@ function extPrice(e,l){if(e.pet)return e.owned?NaN:+e.cost;if(e.max!=null&&l>=e.
 function extToMax(e,guess){if(extDone(e))return 0;if(e.pet)return +e.cost;let s=0;
  for(let l=+e.lvl;l<(e.max??+e.lvl+1);l++){let p=extPrice(e,l);if(!(p>0)&&guess)p=Math.round(+e.cost*guess**(l-e.lvl));if(!(p>0))return NaN;s+=p}return s}
 function renderExt(){$('ext').innerHTML=S.ext.map((e,i)=>{const done=extDone(e),F=fit(e.hist);
- const seen=e.pet?(e.owned?'Owned':''):e.hist.length?[...e.hist].sort((a,b)=>a[0]-b[0]).map(p=>`${esc(p[0])}: ${fmt(p[1],0)}`).join(', ')+(F?` <span class="pill">×${fmt(F.ratio,3)}/level</span>`:''):'';
+ const pp=e.pet&&e.owned&&PETS[e.id];
+ const seen=e.pet?(pp?esc(petInfo(e)):e.owned?'Owned':''):e.hist.length?[...e.hist].sort((a,b)=>a[0]-b[0]).map(p=>`${esc(p[0])}: ${fmt(p[1],0)}`).join(', ')+(F?` <span class="pill">×${fmt(F.ratio,3)}/level</span>`:''):'';
  return`<tr><td class="nm">${esc(e.name)}${e.pet?` <span class="sm mute">${esc(e.tag||'pet')}</span>`:''}</td>
- <td>${e.pet?(e.owned?'Owned':'Not owned'):`<span style="display:flex;align-items:center;gap:6px"><input class="w-l" type="number" min="0" step="1" data-x="${i}:lvl" value="${esc(e.lvl)}" aria-label="${esc(e.name)} level">${e.max!=null?`<span class="sm mute" style="white-space:nowrap">/ ${esc(e.max)}</span>`:''}</span>`}</td>
+ <td>${pp?`<span style="display:flex;align-items:center;gap:6px"><input class="w-l" type="number" min="1" max="20" step="1" data-x="${i}:plvl" value="${esc(petLvl(e))}" aria-label="${esc(e.name)} pet level"><span class="sm mute" style="white-space:nowrap">/ 20</span></span>`:e.pet?(e.owned?'Owned':'Not owned'):`<span style="display:flex;align-items:center;gap:6px"><input class="w-l" type="number" min="0" step="1" data-x="${i}:lvl" value="${esc(e.lvl)}" aria-label="${esc(e.name)} level">${e.max!=null?`<span class="sm mute" style="white-space:nowrap">/ ${esc(e.max)}</span>`:''}</span>`}</td>
  <td><input class="w-c" type="number" min="0" step="any" id="xc-${i}" data-x="${i}:cost" value="${esc(e.cost)}" aria-label="${esc(e.name)} cost"></td>
- <td class="sm mute">${esc(e.per)}${e.pet?'':' per level'}</td><td class="sm">${seen}</td><td class="num" id="xm-${i}"></td><td class="num" id="xe-${i}"></td>
+ <td class="sm mute">${esc(e.per)}${e.pet?'':' per level'}${pp?`<br><b>Now: +${fmt(PETS[e.id].eff*petLvl(e),1)}${esc(PETS[e.id].unit)}</b>`:''}</td><td class="sm">${seen}</td><td class="num" id="xm-${i}"></td><td class="num" id="xe-${i}"></td>
  <td>${e.pet&&e.owned?`<button class="ghost" data-xown="${i}">Not owned</button>`:`<button data-xbuy="${i}"${done?' disabled':''}>${done?'Maxed':'Bought'}</button>`}</td></tr>`}).join('')}
 function renderExtResults(){if(!$('budget'))return;const r=rate(),T=left(),P=plan(100),have=coins();
  S.ext.forEach((e,i)=>{const m=extToMax(e),g=extToMax(e,1.4),el=$('xm-'+i);if(el)el.textContent=extDone(e)?'–':isFinite(m)?fmt(m,0):`~${fmt(g,0)}?`});
  const next=S.ext.reduce((a,e)=>a+(extDone(e)?0:+e.cost||0),0),known=S.ext.reduce((a,e)=>a+extToMax(e),0),guess=S.ext.reduce((a,e)=>a+extToMax(e,1.4),0);
  if(!(r>0)||!isFinite(T)){$('budget').innerHTML=`<div>Set your income and the event end above to see how many ${esc(w(2))} you'll have for these.</div>`;return}
- const spare=P.end.c+P.end.r*Math.max(0,T-P.end.t),now=have+r*Math.max(0,T),need=isFinite(known)?known:guess;
+ const gs=(+C().giftSf||0)*giftsLeft(),spare=P.end.c+P.end.r*Math.max(0,T-P.end.t)+gs,now=have+r*Math.max(0,T)+gs,need=isFinite(known)?known:guess;
  $('budget').innerHTML=`<div class="sm"><b>${esc(w(3))} left for these by the event end</b></div><div class="big">~${fmt(spare,0)}</div>
-  <div class="sm">After following the buying plan above${P.length?` (${P.length} buys)`:''}. If you stopped buying income upgrades now you'd have ~${fmt(now,0)}, so the plan gives you ${fmt(spare/Math.max(now,1),1)}× as much to spend here.</div>
+  <div class="sm">After following the buying plan above${P.length?` (${P.length} buys)`:''}${gs>0?`, including about ${fmt(gs,0)} from timer gifts`:''}. If you stopped buying income upgrades now you'd have ~${fmt(now,0)}, so the plan gives you ${fmt(spare/Math.max(now,1),1)}× as much to spend here.</div>
   <div class="sm">Next level of everything here: ${fmt(next,0)}. Maxing everything here: ${isFinite(known)?fmt(known,0):`unknown until more prices are logged. If prices rise ×1.4 per level like the income upgrades, about ${fmt(guess,0)}`}. ${spare>=need?'That budget covers it.':`That budget covers about ${fmt(spare/need*100,0)}% of it.`}</div>`}
+
+/* ---------- pets: level 1 is bought, then each level is a 1-in-N roll (N = base × 1.3^(level-2), matching the wiki's 2/10/20 odds) ---------- */
+const PETS={jingle:{base:400,eff:5,unit:'% coin income',by:'monster kill',bys:'monster kills'},coal:{base:100,eff:.5,unit:'% golden resource chance',by:'ore node mined',bys:'ore nodes mined'}};
+const petOdds=(e,L)=>Math.round(PETS[e.id].base*1.3**(L-2)), petLvl=e=>Math.max(1,Math.min(20,Math.round(+e.plvl||1)));
+function petInfo(e){const P=PETS[e.id],L=petLvl(e);if(L>=20)return'Level 20: maxed';let t=0;for(let l=L+1;l<=20;l++)t+=petOdds(e,l);
+ return`Next level: 1 in ${fmt(petOdds(e,L+1),0)} per ${P.by}. To level 20: about ${fmt(t,0)} ${P.bys} on average`}
+
+/* ---------- gifts and wave milestones ---------- */
+const GIFT=120; /* minutes between gifts */
+/* [wave, gifts in it, world 1, world 2, world 3, world 4] from the event wiki */
+const WAVES=[[5,0,'100 Gems, 15 Skill Bits, 25 Relic Chests','30 Charge Magnets','1 Gold Flake Steak','1 Cosmic Candy'],
+ [10,5,'5 Gifts, 10 Blue Cows, 50 Item Chests','10 Fuel','10 Sushi','1 Frogspawn'],
+ [15,0,'150 Gems, 1 Lootbug Sticker, 50 Relic Chests','30 Chaos Totems','5 Yummy Pizzas','1 Lootbug Lantern'],
+ [20,0,'20 Blue Cows, 25 Skill Bits, 75 Item Chests','60 Charge Magnets','20 Rainbow Lollipops','2 Gold Flake Steak'],
+ [25,10,'10 Gifts, 1 Freebie Sticker, 1 Mythic Chest','20 Fuel','1 Lootbug Lantern','2 Cosmic Candy'],
+ [30,0,'200 Gems, 40 Skill Bits, 125 Item Chests','100 Charge Magnets','30 Sushi','2 Lootbug Lanterns'],
+ [35,0,'40 Blue Cows, 2 Gem Stickers, 75 Relic Chests','40 Fuel','10 Yummy Pizzas','2 Frogspawn'],
+ [40,15,'15 Gifts, 60 Skill Bits, 150 Item Chests','2 Hamburgers','1 Buttery Lobster','3 Cosmic Candy'],
+ [45,0,'250 Gems, 1 Lootbug Sticker, 100 Relic Chests','125 Charge Magnets','40 Rainbow Lollipops','3 Gold Flake Steak'],
+ [50,25,'25 Gifts, Seasonal Miner Skin, 1 Seasonal Lootbug Skin','2 Mythic Chests','100 Sushi','3 Frogspawn'],
+ [60,0,'60 Blue Cows, 80 Skill Bits, 175 Item Chests','60 Fuel','3 Gold Flake Steak','3 Lootbug Lanterns'],
+ [70,0,'300 Gems, 1 Lootbug Sticker, 125 Relic Chests','3 Starfruit','2 Buttery Lobsters','2 Frogspawn Stickers'],
+ [80,30,'30 Gifts, 100 Skill Bits, 200 Item Chests','150 Charge Magnets','2 Frogspawn','4 Cosmic Candy'],
+ [90,0,'350 Gems, 2 Freebie Stickers, 150 Relic Chests','80 Fuel','15 Yummy Pizzas','5 Gold Flake Steak'],
+ [100,50,'50 Gifts, 1 Divine Chest, Seasonal Bag Skins','125 Skill Bits','1 Forbidden Sushi','3 Candy Stickers']];
+/* minutes until the next gift is ready (0 = ready now, or not set) */
+function giftWait(){const a=+C().giftAt;return a>0?Math.max(0,(a+GIFT*60000-Date.now())/60000):0}
+/* timer gifts still to come before the event ends, claiming each one as soon as it's ready */
+function giftsLeft(){const T=left(),t0=giftWait();if(!isFinite(T))return Infinity;return T<t0?0:1+Math.floor((T-t0)/GIFT)}
+function giftTick(){const el=$('giftNext');if(!el)return;const m=giftWait();
+ el.textContent=!(+C().giftAt>0)?'Not set':m>0?dur(m*60):'Ready now';
+ const at=new Date(Date.now()+m*60000),n=giftsLeft(),sf=+C().giftSf||0;
+ $('giftInfo').textContent=(!(+C().giftAt>0)?'Press the button when you claim a gift, or type how long the timer shows. ':m>0?`Ready at ${at.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}${m>720?' '+at.toLocaleDateString([],{weekday:'short'}):''}. `:'Claim it, then press the button. ')
+  +(isFinite(n)?`${fmt(n,0)} more timer gift${n===1?'':'s'} before the event ends if you claim each one when it's ready${sf>0?`: about ${fmt(n*sf,0)} ${w(2)}`:''}.`:'')}
+function renderGifts(){if(!$('waves'))return;const wv=Math.max(0,+C().wave||0),nx=WAVES.find(r=>r[0]>wv);
+ $('waves').innerHTML=WAVES.map(r=>`<tr class="${r[0]<=wv?'got':r===nx?'nx':''}"><td>${r[0]<=wv?'✓ ':''}${r[0]}</td>${r.slice(2).map(x=>`<td>${esc(x)}</td>`).join('')}</tr>`).join('');
+ const got=WAVES.filter(r=>r[0]<=wv).reduce((a,r)=>a+r[1],0),ahead=WAVES.filter(r=>r[0]>wv).reduce((a,r)=>a+r[1],0);
+ $('waveInfo').textContent=(nx?`Next milestone: wave ${nx[0]} (${nx[0]-wv} to go). `:'All milestones reached. ')+`Wave milestones give ${got+ahead} gifts in all: ${got} so far, ${ahead} still ahead.`;
+ giftTick()}
 
 /* ---------- buying plan (greedy: best gain per coin at each step) ---------- */
 /* a buy is only planned if it earns its cost back before the event ends */
@@ -319,8 +381,8 @@ function renderResults(){const{now,list}=analyse(),c=C();
  list.forEach(x=>{$('d-'+x.u.id).textContent=desc[x.u.id](now);$('g-'+x.u.id).textContent=maxed(x.u)?'':pct(x.gain);
   const p=$('p-'+x.u.id);p.textContent=maxed(x.u)?'':isFinite(x.pb)?dur(x.pb*60)+(x.late?' (too late)':''):'–';p.style.color=x.late?'#e5484d':''});
  const nx=parts({...levels(),spawn:levels().spawn+1}), f=now.s0/nx.s0;
- tick();renderPlan();renderExtResults();
- $('spawnnote').textContent=`Spawn rate works as rate × (1 + 5% per level): the wait now is ${c.obsLo}–${c.obsHi}s (avg ${fmt(avg,2)}s)`+(maxed(U('spawn'))?', and spawn rate is maxed.':`, and the next level makes it about ${fmt(c.obsLo*f,1)}–${fmt(c.obsHi*f,1)}s. Pressing Bought on Spawn rate updates these times for you.`)}
+ tick();renderPlan();renderExtResults();renderGifts();
+ $('spawnnote').textContent=`Wiki check: at the 6–10s cap there are about 450 spawns an hour, 470 with Blizzard; at your levels it's about ${fmt(avg>0?3600/avg*now.bonus:0,0)}. `+`Spawn rate works as rate × (1 + 5% per level): the wait now is ${c.obsLo}–${c.obsHi}s (avg ${fmt(avg,2)}s)`+(maxed(U('spawn'))?', and spawn rate is maxed.':`, and the next level makes it about ${fmt(c.obsLo*f,1)}–${fmt(c.obsHi*f,1)}s. Pressing Bought on Spawn rate updates these times for you.`)}
 
 const hasF=u=>u.base>0&&u.ratio>0, formula=(u,l)=>Math.round(u.base*u.ratio**l);
 /* price of buying level l -> l+1: the cost you typed for your current level, else the formula, else a logged price, else the fitted pattern */
@@ -354,6 +416,7 @@ function save(){S.t=Date.now();try{localStorage.setItem('upgcalc',JSON.stringify
 shell();renderShop();renderCfg();renderExt();renderResults();renderHist();
 document.addEventListener('input',e=>{const t=e.target;
  if(t.dataset.x){const[i,k]=t.dataset.x.split(':');S.ext[+i][k]=t.value===''?0:+t.value;t.classList.remove('need');renderExtResults();tick();save()}
+ else if(t.id==='giftIn'){if(t.value==='')return;const m=Math.max(0,Math.min(GIFT,+t.value||0));C().giftAt=Date.now()+(m-GIFT)*60000;renderGifts();renderExtResults();save()}
  else if(t.id==='eventEnd'){C().eventEnd=t.value;renderResults();save()}
  else if(t.id==='coinsNow'||t.id==='cpmObs'){const c=C();if(t.id==='coinsNow'){c.coinsNow=+t.value||0;c.coinsAt=Date.now()}else{c.coinsNow=coins();c.coinsAt=Date.now();c.cpmObs=+t.value||0}
   renderResults();save()}
@@ -362,7 +425,7 @@ document.addEventListener('input',e=>{const t=e.target;
  else if(t.id==='theme'){C().theme=t.value;redraw();$('theme').focus();save()}
  else if(t.dataset.c){C()[t.dataset.c]=t.tagName==='SELECT'?t.value:(t.value===''?0:+t.value);renderResults();save()}});
 document.addEventListener('change',e=>{if(e.target.dataset.f){renderShop();renderResults()}
- if(e.target.dataset.x&&e.target.dataset.x.endsWith(':lvl')){renderExt();renderExtResults();tick()}if(e.target.dataset.k||e.target.dataset.f)renderHist();
+ if(e.target.dataset.x&&/:p?lvl$/.test(e.target.dataset.x)){renderExt();renderExtResults();tick()}if(e.target.dataset.k||e.target.dataset.f)renderHist();
  if(e.target.id==='word'){const c=C();c.words={...(c.words||{}),[c.theme]:e.target.value.trim()};redraw();$('word').focus();save()}});
 /* ---------- export / import ---------- */
 const backup=()=>{const c=C();return JSON.stringify({app:'upgrade-gains',v:1,...S,cfg:{...c,coinsNow:Math.round(coins()),coinsAt:Date.now()}},null,1)};
@@ -374,8 +437,11 @@ function summary(){const{now,list}=analyse(),c=C(),r=rate(),lines=[];
   `Event ends: ${c.eventEnd?new Date(Date.parse(c.eventEnd)).toLocaleString()+` (${isFinite(left())&&left()>0?dur(left()*60)+' left':'ended'})`:'not set'}`,'',
   '| Upgrade | Level | Next cost | Now | Gain next level | % per 1,000 | Pays back in | ETA |','|---|---|---|---|---|---|---|---|');
  [...list].sort((a,b)=>(isFinite(b.per)?b.per:-1)-(isFinite(a.per)?a.per:-1)).forEach(x=>{const pb=payback(x.cost,x.gain,r);lines.push(`| ${x.u.name} | ${x.u.lvl}${x.u.max!=null?'/'+x.u.max:''} | ${fmt(x.cost,0)} | ${desc[x.u.id](now)} | ${pct(x.gain,3)} | ${isFinite(x.per)?perTxt(x.per,4):maxed(x.u)?'owned':'-'} | ${maxed(x.u)?'-':isFinite(pb)?dur(pb*60):'-'} | ${eta(x.u)} |`)});
- lines.push('','Other upgrades and pets (no income):',...S.ext.map(e=>e.pet?`- ${e.name} (${e.tag||'pet'}; ${e.per}):${e.owned?'owned':'not owned'}, cost ${fmt(+e.cost,0)}`:
+ lines.push('','Other upgrades and pets (no income):',...S.ext.map(e=>e.pet?`- ${e.name} (${e.tag||'pet'}; ${e.per}): ${e.owned?'owned'+(PETS[e.id]?`, level ${petLvl(e)}/20 (+${fmt(PETS[e.id].eff*petLvl(e),1)}${PETS[e.id].unit}); ${petInfo(e)}`:''):'not owned'}, cost ${fmt(+e.cost,0)}`:
   `- ${e.name} (${e.per} per level): level ${e.lvl}/${e.max??'?'}, next cost ${fmt(+e.cost,0)}, prices seen ${e.hist.map(p=>p[0]+': '+p[1]).join(', ')||'none'}, cost to max ${isFinite(extToMax(e))?fmt(extToMax(e),0):'unknown (~'+fmt(extToMax(e,1.4),0)+' if x1.4/level)'}`));
+ { const wv=+c.wave||0,nx=WAVES.find(r=>r[0]>wv),gw=giftWait();
+  lines.push('',`Highest wave: ${wv}${nx?`; next milestone wave ${nx[0]}`:'; all milestones reached'}; milestone gifts still ahead: ${WAVES.filter(r=>r[0]>wv).reduce((a,r)=>a+r[1],0)}`,
+   `Gift timer: ${+c.giftAt>0?(gw>0?'next gift in '+dur(gw*60):'gift ready now'):'not set'}; timer gifts left before the event ends: ${isFinite(giftsLeft())?giftsLeft():'-'}${+c.giftSf>0?` (${c.giftSf} ${w(2)} each)`:''}`)}
  { const P2=plan(100),T=left(),r2=rate();if(r2>0&&isFinite(T))lines.push(`Spare by event end after the buying plan: ~${fmt(P2.end.c+P2.end.r*Math.max(0,T-P2.end.t),0)}`)}
  lines.push('','Assumptions: '+cfgDefs.map(([k,l])=>`${l.replace('{C}',w(3))} = ${c[k]}`).join('; '),
   'Model: income = caught share x spawn speed x (1 + gold%(G-1) + gold% x rainbow% x G(R-1)); rainbow rolls only on golden catches.','','Price history (level: cost):');
@@ -393,9 +459,9 @@ function importBackup(){const raw=$('io').value.trim(),msg=$('iomsg');
  try{N=JSON.parse(m?m[0]:raw)}catch(e){msg.textContent='That isn\'t a valid backup: paste the whole block from Copy backup (or a whole results summary).';return}
  if(!N||!Array.isArray(N.ups)||typeof N.cfg!=='object'||!N.ups.every(u=>u&&typeof u.id==='string'&&Array.isArray(u.hist))){msg.textContent='That text is JSON, but not a backup from this page.';return}
  const known=new Set(S.ups.map(u=>u.id));
- S=migrate({ups:N.ups.filter(u=>known.has(u.id)).map(u=>({...U(u.id),...(u.base!=null?{base:+u.base,ratio:+u.ratio}:{}),...(u.max!=null?{max:+u.max}:{}),lvl:+u.lvl||0,cost:+u.cost||0,hist:u.hist.filter(p=>Array.isArray(p)&&p.length===2).map(p=>[+p[0],+p[1]])})),cfg:{...freshState().cfg,...N.cfg},
-  ...(Array.isArray(N.ext)?{ext:N.ext.filter(e=>e&&typeof e.id==='string').map(e=>({id:e.id,name:String(e.name||e.id),per:String(e.per||''),...(e.pet?{pet:1,owned:e.owned?1:0}:{}),...(e.tag?{tag:String(e.tag)}:{}),...(e.base!=null?{base:+e.base,ratio:+e.ratio}:{}),...(e.wiki?{wiki:1}:{}),lvl:+e.lvl||0,...(e.max!=null?{max:+e.max}:{}),cost:+e.cost||0,hist:(Array.isArray(e.hist)?e.hist:[]).filter(p=>Array.isArray(p)&&p.length===2).map(p=>[+p[0],+p[1]])}))}:{})});
- known.forEach(id=>{if(!S.ups.some(u=>u.id===id))S.ups.push({...JSON.parse(document.getElementById('state').textContent).ups.find(u=>u.id===id)||{id,name:id,lvl:0,cost:0,hist:[]}})});
+ S=migrate({ups:N.ups.filter(u=>known.has(u.id)).map(u=>({...U(u.id),...(u.base!=null?{base:+u.base,ratio:+u.ratio}:{}),...(u.max!=null?{max:+u.max}:{}),lvl:+u.lvl||0,cost:+u.cost||0,hist:u.hist.filter(p=>Array.isArray(p)&&p.length===2).map(p=>[+p[0],+p[1]])})),cfg:{...freshState().cfg,blizz:0,...N.cfg},
+  ...(Array.isArray(N.ext)?{ext:N.ext.filter(e=>e&&typeof e.id==='string').map(e=>({id:e.id,name:String(e.name||e.id),per:String(e.per||''),...(e.pet?{pet:1,owned:e.owned?1:0}:{}),...(e.plvl!=null?{plvl:Math.max(1,Math.min(20,+e.plvl||1))}:{}),...(e.tag?{tag:String(e.tag)}:{}),...(e.base!=null?{base:+e.base,ratio:+e.ratio}:{}),...(e.wiki?{wiki:1}:{}),lvl:+e.lvl||0,...(e.max!=null?{max:+e.max}:{}),cost:+e.cost||0,hist:(Array.isArray(e.hist)?e.hist:[]).filter(p=>Array.isArray(p)&&p.length===2).map(p=>[+p[0],+p[1]])}))}:{})});
+ known.forEach(id=>{if(!S.ups.some(u=>u.id===id))S.ups.push({...freshState().ups.find(u=>u.id===id)||{id,name:id,lvl:0,cost:0,hist:[]}})});
  redraw();save();$('iomsg').textContent=`Imported ${S.ups.length} upgrades and their history.`}
 function redraw(){shell();renderShop();renderCfg();renderExt();renderResults();renderHist()}
 document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;
@@ -407,8 +473,9 @@ document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)r
   renderShop();renderResults();renderHist();const ci=$('cost-'+u.id);ci.classList.add('need');ci.focus();ci.select();save()}
  if(t.dataset.xbuy!=null){const i=+t.dataset.xbuy,e=S.ext[i];if(extDone(e))return;
   C().coinsNow=Math.max(0,Math.round(coins()-(+e.cost)));C().coinsAt=Date.now();$('coinsNow').value=C().coinsNow;
-  if(e.pet)e.owned=1;else{e.hist=e.hist.filter(p=>p[0]!==+e.lvl).concat([[+e.lvl,+e.cost]]);e.lvl=+e.lvl+1;e.cost=0;const np=extPrice(e,e.lvl);e.cost=isFinite(np)?np:0}
+  if(e.pet){e.owned=1;if(PETS[e.id])e.plvl=1}else{e.hist=e.hist.filter(p=>p[0]!==+e.lvl).concat([[+e.lvl,+e.cost]]);e.lvl=+e.lvl+1;e.cost=0;const np=extPrice(e,e.lvl);e.cost=isFinite(np)?np:0}
   renderExt();renderResults();const ci=$('xc-'+i);if(ci&&!e.pet&&!extDone(e)){ci.classList.add('need');ci.focus();ci.select()}save()}
+ if(t.dataset.gift){C().giftAt=Date.now();if($('giftIn'))$('giftIn').value='';renderGifts();renderExtResults();save()}
  if(t.dataset.xown!=null){S.ext[+t.dataset.xown].owned=0;renderExt();renderResults();save()}
  if(t.dataset.io==='backup')copyOut(backup(),'Backup');
  if(t.dataset.io==='summary')copyOut(summary(),'Results');
