@@ -59,6 +59,9 @@ label{display:flex;flex-direction:column;gap:4px;font-size:14px;font-weight:700}
 .hist td,.hist th{padding:4px 6px;font-size:14px}.hist button{min-height:32px;padding:2px 8px;font-size:13px}
 .status{font-size:13px}
 .scroll{overflow-x:auto}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;padding:4px;border-radius:14px;background:var(--card)}.tabs button{background:transparent;color:var(--ink)}.tabs button[aria-pressed=true]{background:var(--acc);color:#fff}
+.bests{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px}.bests .card{display:flex;flex-direction:column;gap:4px}.bests .big{font-size:24px}.bests .top1{background:var(--slab,var(--gold));color:var(--slabink,var(--goldink))}
+.orebar{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}.orebar div{background:var(--bg);border-radius:12px;padding:10px 12px}
 @media(max-width:820px){.top{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:600px){.row{grid-template-columns:7em minmax(0,1fr) 6.2em;font-size:14px}
  .stack thead{display:none}.stack tr{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:12px 0;border-bottom:1px solid var(--line)}.stack td{border:0;padding:0}.stack td.nm{grid-column:1/-1;font-weight:700}.w-l,.w-c{width:100%}}
@@ -76,8 +79,28 @@ function freshState(){const up=(id,name,base,ratio,max)=>({id,name,lvl:0,cost:ba
   ext:[ex('atk','Attack damage','+2 attack damage',600,20),ex('tap','Resource tap damage','+1 resource tap damage',100,10),ex('hp','Max health','+6 max health',150,25),ex('crit','Crit damage','+0.02× crit damage',800,20),
    one('jingle','Jingle Bug','Pet: +5% coin income per level (not snowflakes)',500),one('coal','Coal Sprite','Pet: +0.5% golden resource chance per level',3000),one('snowball','Snowball','One-off: every 10 snowflakes, your snowball deals 2× damage',100,'one-off')],
   /* spawn time 12–20s at level 0: the game's 6–10s cap at level 20 (rate ×2) */
-  cfg:{burstPer:0.5,burstCount:9,burstChain:'nochain',blizz:1,coinsNow:0,coinsAt:0,cpmObs:0,autoBase:0,autoPer:4,manual:0,spawnPer:5,spawnModel:'rate',obsLo:12,obsHi:20,
-   goldPer:2,gmBase:5,gmPer:1,rbPer:1,rmBase:5,rmPer:1,coinsPerCatch:1,theme:'christmas',words:{christmas:'snowflakes'},planN:10,eventEnd:'2027-01-01T00:00'},capsSet:1}}
+  cfg:{tab:'snow',burstPer:0.5,burstCount:9,burstChain:'nochain',blizz:1,coinsNow:0,coinsAt:0,cpmObs:0,autoBase:0,autoPer:4,manual:0,spawnPer:5,spawnModel:'rate',obsLo:12,obsHi:20,
+   goldPer:2,gmBase:5,gmPer:1,rbPer:1,rmBase:5,rmPer:1,coinsPerCatch:1,theme:'christmas',words:{christmas:'snowflakes'},planN:10,eventEnd:'2027-01-01T00:00'},res:freshRes(),capsSet:1}}
+/* resources tab data (defined before the state is loaded, since freshState and migrate use it) */
+const CUR={gem:'Gem Bars',bauble:'Bauble Bars',ginger:'Gingerbread Bars',coin:'Christmas Coins'};
+/* name, HP, ores per bar, bar it makes */
+const ORES=[['Baubles',10,10,'bauble'],['Cookies',40,8,'cookie'],['Gingerbread',70,7,'ginger'],['Sleigh Bells',110,5,'sleigh']];
+/* resource upgrades from the event wiki; every price table there is round(level 0 price × ratio^level) */
+const RES=[
+ {id:'gem',name:'Resource spawn rate',cur:'gem',kind:'rate',per:3,max:10,base:7,ratio:1.4},
+ {id:'bauto',name:'Resource auto mine',cur:'bauble',kind:'auto',per:1,max:12,base:4,ratio:1.4},
+ {id:'btap',name:'Resource tap damage',cur:'bauble',kind:'tap',per:1,max:10,base:2,ratio:1.4},
+ {id:'gtime',name:'Resource spawn time',cur:'ginger',kind:'time',per:.4,max:5,base:7,ratio:1.4},
+ {id:'ggold',name:'Golden resource chance',cur:'ginger',kind:'gold',per:.5,max:10,base:3,ratio:1.4},
+ {id:'gfield',name:'Max resources on field',cur:'ginger',kind:'field',per:1,max:6,base:3,ratio:1.4},
+ {id:'elf',name:'Elf Employees',cur:'coin',kind:'auto',per:.5,max:15,base:700,ratio:1.2},
+ {id:'shiny',name:'Shiny Decorations',cur:'coin',kind:'gold',per:.5,max:10,base:500,ratio:1.25},
+ {id:'grit',name:"Miner's Grit",cur:'coin',kind:'tap',per:1,max:15,base:1000,ratio:1.25},
+ {id:'dows',name:'Dowsing Bells',cur:'coin',kind:'time',per:.2,max:10,base:6000,ratio:1.25,also:'also +5% coin income'},
+ {id:'fam',name:'Family Business',cur:'coin',kind:'auto',per:.5,max:20,base:9000,ratio:1.2,also:'also +2% refine speed',req:'needs Gingerbread Armor or Dowsing Bells Lv 5'},
+ {id:'knuck',name:'Bauble Knuckles',cur:'coin',kind:'time',per:.1,max:20,base:40000,ratio:1.25,tap:1,also:'also +1 tap damage',req:'needs Family Business Lv 5'}];
+const RCFG=[['T','Resource spawn time (seconds)'],['auto','Auto mine %'],['gold','Golden resource chance %'],['G','Golden multiplier (×)'],['manual','You also tap this % of the rest'],['unl','Ore types unlocked (1–4)'],['field','Max resources on field'],['tap','Tap damage']];
+const freshRes=()=>({cfg:{T:10,auto:0,gold:0,G:5,manual:0,unl:4,field:10,tap:1},ups:RES.map(r=>({id:r.id,lvl:0,cost:r.base}))});
 let S=JSON.parse(document.getElementById('state').textContent);
 if(!Array.isArray(S.ups))S=freshState();
 try{const l=localStorage.getItem('upgcalc');if(l){const L=JSON.parse(l);if(L.t>(S.t||0))S=L}}catch(e){}
@@ -111,6 +134,10 @@ function migrate(S){S.cfg={burstPer:0.5,burstCount:10,burstChain:'chain',coinsNo
   if(e.id==='jingle'){if(!e.wiki&&+e.cost===150)e.cost=500;e.per='Pet: +5% coin income per level (not snowflakes)'}
   if(e.id==='coal')e.per='Pet: +0.5% golden resource chance per level';e.wiki=1});
  S.ext.forEach(e=>{if((e.id==='jingle'||e.id==='coal')&&e.plvl==null)e.plvl=1});
+ /* resources tab: add it, and any upgrade it gained since */
+ if(!S.res||!Array.isArray(S.res.ups))S.res=freshRes();S.res.cfg={...freshRes().cfg,...S.res.cfg};
+ RES.forEach(r=>{if(!S.res.ups.some(u=>u.id===r.id))S.res.ups.push({id:r.id,lvl:0,cost:r.base})});S.res.ups=S.res.ups.filter(u=>RES.some(r=>r.id===u.id));
+ if(S.cfg.tab!=='res')S.cfg.tab='snow';
  if(!S.ext.some(e=>e.id==='snowball'))S.ext.push({id:'snowball',name:'Snowball',per:'One-off: every 10 snowflakes, your snowball deals 2× damage',pet:1,tag:'one-off',owned:0,cost:100,hist:[],wiki:1});
  return S}
 migrate(S);
@@ -162,10 +189,15 @@ const word=()=>((C().words||{})[C().theme]||'').trim()||th().word;
 const w=n=>{const p=word(),s=/ies$/i.test(p)?p.slice(0,-3)+'y':p.replace(/s$/i,'');return n===1?s:n===2?p:p[0].toUpperCase()+p.slice(1)};
 function shell(){document.getElementById('app')?.remove();const t=th();document.documentElement.dataset.skin=C().theme in THEMES&&C().theme!=='default'?C().theme:'';
  document.body.insertAdjacentHTML('afterbegin',`<div id="app">${t.fx?'<div class="fx" aria-hidden="true"></div>':''}
+<section class="band" style="padding-bottom:0"><div class="wrap head">
+ <div class="tabs" role="group" aria-label="Calculator">${TABS.map(([k,l])=>`<button data-tab="${k}" aria-pressed="${C().tab===k}">${esc(k==='snow'?w(3):l)}</button>`).join('')}</div>
+ <div class="skins"><label class="skin">Theme<select id="theme">${Object.entries(THEMES).map(([k,v])=>`<option value="${k}"${C().theme===k?' selected':''}>${esc(v.name)}</option>`).join('')}</select></label>
+  <label class="skin">Currency<input id="word" value="${esc(word())}" placeholder="${esc(t.word)}" aria-label="Currency name, plural"></label></div>
+</div></section>
+<div id="v-res"${C().tab==='res'?'':' hidden'}>${resShell()}</div>
+<div id="v-snow"${C().tab==='res'?' hidden':''}>
 <section class="band"><div class="wrap">
- <div class="head"><h1>${t.icon}Which upgrade gives the most per ${esc(w(1))}?</h1>
-  <div class="skins"><label class="skin">Theme<select id="theme">${Object.entries(THEMES).map(([k,v])=>`<option value="${k}"${C().theme===k?' selected':''}>${esc(v.name)}</option>`).join('')}</select></label>
-  <label class="skin">Currency<input id="word" value="${esc(word())}" placeholder="${esc(t.word)}" aria-label="Currency name, plural"></label></div></div>
+ <h1>${t.icon}Which upgrade gives the most per ${esc(w(1))}?</h1>
  <p class="mute" style="margin:6px 0 0">Each bar is the % income gain from one more level, divided by its price (per 1,000 ${w(2)}). Edit levels and prices below; everything recalculates.</p>
  <div class="top"><div class="best" id="best"></div><div><div class="rank" id="rank"></div><p class="sm mute" id="now" style="margin:12px 0 0"></p></div></div>
 </div></section>
@@ -205,6 +237,7 @@ function shell(){document.getElementById('app')?.remove();const t=th();document.
  <div class="cards" id="hist"></div>
  <p class="status mute" id="status"></p>
 </div></section>
+</div>
 <section class="band" style="background:var(--card)"><div class="wrap">
  <h2>Export and import</h2>
  <p class="mute sm" style="margin-top:0"><b>Copy backup</b> gives you everything as one block of text to keep or move to another device. <b>Import backup</b> loads a backup you paste into the box (it replaces what's here). <b>Copy results for Claude</b> gives a readable summary with the backup attached, ready to paste into a chat. <b>Reset to unbought</b> puts every upgrade back to level 0 (press it twice); copy a backup first.</p>
@@ -286,6 +319,67 @@ const petOdds=(e,L)=>Math.round(PETS[e.id].base*1.3**(L-2)), petLvl=e=>Math.max(
 function petInfo(e){const P=PETS[e.id],L=petLvl(e);if(L>=20)return'Level 20: maxed';let t=0;for(let l=L+1;l<=20;l++)t+=petOdds(e,l);
  return`Next level: 1 in ${fmt(petOdds(e,L+1),0)} per ${P.by}. To level 20: about ${fmt(t,0)} ${P.bys} on average`}
 
+/* ---------- resources: event ores ---------- */
+const TABS=[['snow','Snowflakes'],['res','Resources']];
+const RC=()=>S.res.cfg, RD=id=>RES.find(r=>r.id===id), rPrice=(d,l)=>l>=d.max?NaN:Math.round(d.base*d.ratio**l);
+const rLevels=()=>Object.fromEntries(S.res.ups.map(u=>[u.id,+u.lvl||0]));
+/* your stats are read off the game at your current levels; other levels change them by each upgrade's effect.
+   Spawn time = (base − seconds off) ÷ (1 + rate %): the base is worked out from your spawn time and levels. */
+function rParts(L){const c=RC(),L0=rLevels(),sum=(k,lv)=>RES.filter(r=>r.kind===k).reduce((a,r)=>a+r.per*(lv[r.id]||0),0),dif=k=>RES.filter(r=>r.kind===k).reduce((a,r)=>a+r.per*((L[r.id]||0)-(L0[r.id]||0)),0);
+ const B=c.T*(1+sum('rate',L0)/100)+sum('time',L0),T=Math.max(.5,(B-sum('time',L))/(1+sum('rate',L)/100));
+ const a=Math.max(0,Math.min(100,c.auto+dif('auto')))/100,g=Math.max(0,Math.min(100,c.gold+dif('gold')))/100,caught=a+(1-a)*Math.min(100,Math.max(0,c.manual))/100,E=1+g*(c.G-1);
+ const tap=c.tap+dif('tap')+RES.filter(r=>r.tap).reduce((s,r)=>s+r.tap*((L[r.id]||0)-(L0[r.id]||0)),0);
+ return{B,T,a,g,caught,E,tap,field:c.field+dif('field'),perMin:60/T*caught*E}}
+const unl=()=>Math.max(1,Math.min(4,Math.round(+RC().unl||1)));
+/* ores per hour of each unlocked type, assuming spawns are split evenly between them */
+const oreHour=(p,i)=>i<unl()?p.perMin*60/unl():0;
+function barsHour(cur,p){const i=ORES.findIndex(o=>o[3]===cur);return i<0?NaN:oreHour(p,i)/ORES[i][2]}
+function rAnalyse(){const L=rLevels(),now=rParts(L);
+ return{now,list:S.res.ups.map((u,i)=>{const d=RD(u.id),mx=+u.lvl>=d.max,nx=rParts({...L,[u.id]:L[u.id]+1}),gain=mx?0:gainOf(nx.perMin,now.perMin),cost=+u.cost;
+  const unit=d.cur==='coin'?10000:100,bh=barsHour(d.cur,now);
+  return{u,d,i,mx,nx,gain,cost,unit,per:!mx&&gain>0&&cost>0?gain/cost*unit:NaN,takes:mx?'':bh>0?dur(cost/bh*3600):d.cur in{bauble:1,ginger:1}?'ore locked':'–'}})}}
+const rEff={rate:(d,p)=>`${fmt(p.T,2)}s spawn time`,time:(d,p)=>`${fmt(p.T,2)}s spawn time`,auto:(d,p)=>`${fmt(p.a*100,1)}% auto mine`,gold:(d,p)=>`${fmt(p.g*100,1)}% golden`,tap:(d,p)=>`${fmt(p.tap,0)} tap damage`,field:(d,p)=>`${fmt(p.field,0)} on field`};
+function resShell(){return`<section class="band"><div class="wrap">
+ <h1>Which upgrade mines the most ore?</h1>
+ <p class="mute" style="margin:6px 0 0">Ores spawn by themselves, and auto mine rolls once on each ore as it appears. Enter your stats from the game below. Each upgrade's gain is how much more ore per hour one more level gives. Upgrades are paid in different things, so each currency gets its own best buy.</p>
+ <div class="bests" id="rbest" style="margin-top:18px"></div>
+</div></section>
+<section class="band" style="padding-top:0"><div class="wrap">
+ <h2>Your stats now</h2>
+ <div class="grid" id="rcfg"></div>
+ <p class="sm mute" id="rnote"></p>
+ <div class="orebar" id="rores"></div>
+</div></section>
+<section class="band" style="padding-top:0"><div class="wrap">
+ <h2>Resource upgrades</h2>
+ <div class="scroll"><table class="stack"><thead><tr><th>Upgrade</th><th>Paid in</th><th>Level</th><th>Next cost</th><th>Effect after</th><th class="num">Ore gain</th><th class="num">Gain per cost</th><th class="num">Takes</th><th></th></tr></thead><tbody id="rshop"></tbody></table></div>
+ <p class="sm mute">Prices follow the event wiki's tables. <b>Takes</b> is how long that ore type takes to make the bars at your current rate (gem bars and coins come from elsewhere). Tap damage and field size add nothing here: auto mine decides on spawn, and the event guide says tap damage over 5 doesn't speed up auto mining. They still help when you tap ores yourself. Pressing <b>Bought</b> raises the level and updates your stats above to match.</p>
+</div></section>`}
+function renderRCfg(){$('rcfg').innerHTML=RCFG.map(([k,l])=>`<label>${esc(l)}<input type="number" step="any" min="0" data-r="${k}" value="${esc(RC()[k])}"></label>`).join('')}
+function renderRShop(){$('rshop').innerHTML=S.res.ups.map((u,i)=>{const d=RD(u.id),mx=+u.lvl>=d.max;return`<tr>
+ <td class="nm">${esc(d.name)} <span class="sm mute">${d.kind==='rate'?`+${d.per}% spawn rate`:d.kind==='time'?`−${d.per}s spawn time`:d.kind==='auto'?`+${d.per}% auto mine`:d.kind==='gold'?`+${d.per}% golden`:d.kind==='tap'?`+${d.per} tap damage`:`+${d.per} on field`}${d.also?', '+esc(d.also):''}${d.req?` · ${esc(d.req)}`:''}</span></td>
+ <td class="sm">${esc(CUR[d.cur])}</td>
+ <td><span style="display:flex;align-items:center;gap:6px"><input class="w-l" type="number" min="0" max="${d.max}" step="1" data-rl="${i}" value="${esc(u.lvl)}" aria-label="${esc(d.name)} level"><span class="sm mute" style="white-space:nowrap">/ ${d.max}</span></span></td>
+ <td><input class="w-c" type="number" min="0" step="any" data-rc="${i}" id="rc-${i}" value="${mx?'':esc(u.cost)}" aria-label="${esc(d.name)} cost"${mx?' disabled':''}></td>
+ <td class="sm mute" id="re-${i}"></td><td class="num" id="rg-${i}"></td><td class="num" id="rp-${i}"></td><td class="num" id="rt-${i}"></td>
+ <td><button data-rbuy="${i}"${mx?' disabled':''}>${mx?'Maxed':'Bought'}</button></td></tr>`}).join('')}
+function renderRes(){if(!$('rbest'))return;const{now,list}=rAnalyse(),c=RC();
+ list.forEach(x=>{$('re-'+x.i).textContent=x.mx?'maxed':rEff[x.d.kind](x.d,x.nx);
+  $('rg-'+x.i).textContent=x.mx?'':x.gain>0?pct(x.gain):'none';
+  $('rp-'+x.i).textContent=isFinite(x.per)?`${fmt(x.per*100,2)}% / ${fmt(x.unit,0)}`:'';$('rt-'+x.i).textContent=x.takes});
+ $('rbest').innerHTML=Object.entries(CUR).map(([k,n])=>{const b=list.filter(x=>x.d.cur===k&&isFinite(x.per)).sort((p,q)=>q.per-p.per)[0];
+  return`<div class="card${b?' top1':''}"><div class="sm"><b>Best for ${esc(n)}</b></div>${b?`<div class="big">${esc(b.d.name)}</div><div>${pct(b.gain)} ore for ${fmt(b.cost,0)}</div><div class="sm">${b.takes&&b.takes!=='–'?'Takes '+esc(b.takes)+' of income':''}${b.d.req?' · '+esc(b.d.req):''}</div>`:`<div class="big">Nothing</div><div class="sm">Nothing left here raises ore income.</div>`}</div>`}).join('');
+ $('rnote').textContent=`From your spawn time and levels, the base spawn time works out at about ${fmt(now.B,2)}s. Right now: ${fmt(now.a*100,1)}% auto mined${c.manual>0?`, ${fmt(now.caught*100,1)}% with your tapping`:''}, each ore worth ×${fmt(now.E,3)} on average with golden ones. Spawns are assumed to be split evenly between the ore types you've unlocked.`;
+ $('rores').innerHTML=`<div><div class="sm mute">All ores</div><b class="big" style="font-size:22px">${fmt(now.perMin*60,0)}</b><span class="sm"> /hour</span></div>`+ORES.map((o,i)=>i<unl()?`<div><div class="sm mute">${o[0]}</div><b class="big" style="font-size:22px">${fmt(oreHour(now,i),0)}</b><span class="sm"> /hour</span><div class="sm">${fmt(oreHour(now,i)/o[2],1)} bars/hour · ${Math.ceil(o[1]/Math.max(1,now.tap))} tap${Math.ceil(o[1]/Math.max(1,now.tap))===1?'':'s'} each</div></div>`:`<div><div class="sm mute">${o[0]}</div><span class="sm">Not unlocked</span></div>`).join('')}
+function rBuy(i){const u=S.res.ups[i],d=RD(u.id);if(+u.lvl>=d.max)return;const L=rLevels(),p=rParts({...L,[u.id]:L[u.id]+1}),c=RC();
+ c.T=Math.round(p.T*1000)/1000;c.auto=Math.round(p.a*1e4)/100;c.gold=Math.round(p.g*1e4)/100;c.tap=p.tap;c.field=p.field;
+ u.lvl=+u.lvl+1;const np=rPrice(d,u.lvl);u.cost=isFinite(np)?np:0;renderRCfg();renderRShop();renderRes();save()}
+function resLines(){const{now,list}=rAnalyse(),c=RC();
+ return['','Resources (event ores):',`Stats: spawn time ${c.T}s (base about ${fmt(now.B,2)}s), auto mine ${c.auto}%, golden ${c.gold}% x${c.G}, tapping ${c.manual}% of the rest, ${unl()} ore types unlocked, ${c.field} on field, tap damage ${c.tap}`,
+  `Ore per hour: ${fmt(now.perMin*60,0)} in all; `+ORES.slice(0,unl()).map((o,i)=>`${o[0]} ${fmt(oreHour(now,i),0)} (${fmt(oreHour(now,i)/o[2],1)} bars)`).join(', '),
+  '| Upgrade | Paid in | Level | Next cost | Ore gain | Gain per cost |','|---|---|---|---|---|---|',
+  ...list.map(x=>`| ${x.d.name} | ${CUR[x.d.cur]} | ${x.u.lvl}/${x.d.max} | ${x.mx?'-':fmt(x.cost,0)} | ${x.mx?'maxed':x.gain>0?pct(x.gain,3):'none'} | ${isFinite(x.per)?fmt(x.per*100,3)+'% per '+fmt(x.unit,0):'-'} |`)]}
+
 /* ---------- buying plan (greedy: best gain per coin at each step) ---------- */
 /* a buy is only planned if it earns its cost back before the event ends */
 function plan(n){let L=levels(),c=coins(),r=rate(),t=0;const base=parts(L).inc,out=[],T=left();out.cut=0;
@@ -363,9 +457,12 @@ function save(){S.t=Date.now();try{localStorage.setItem('upgcalc',JSON.stringify
   try{await art.publish(doc());status('Saved.')}catch(e){status('Saved in this browser only ('+(e&&e.code||'could not save to the page')+').')}},2500)}
 
 /* ---------- events ---------- */
-shell();renderShop();renderCfg();renderExt();renderResults();renderHist();
+shell();renderShop();renderCfg();renderExt();renderResults();renderHist();renderRCfg();renderRShop();renderRes();
 document.addEventListener('input',e=>{const t=e.target;
- if(t.dataset.x){const[i,k]=t.dataset.x.split(':');S.ext[+i][k]=t.value===''?0:+t.value;t.classList.remove('need');renderExtResults();tick();save()}
+ if(t.dataset.r){RC()[t.dataset.r]=t.value===''?0:+t.value;renderRes();save()}
+ else if(t.dataset.rl){const u=S.res.ups[+t.dataset.rl],d=RD(u.id);u.lvl=Math.max(0,Math.min(d.max,Math.round(+t.value||0)));const np=rPrice(d,u.lvl);u.cost=isFinite(np)?np:0;const ci=$('rc-'+t.dataset.rl);if(ci){ci.value=isFinite(np)?np:'';ci.disabled=!isFinite(np)}renderRes();save()}
+ else if(t.dataset.rc){S.res.ups[+t.dataset.rc].cost=t.value===''?0:+t.value;renderRes();save()}
+ else if(t.dataset.x){const[i,k]=t.dataset.x.split(':');S.ext[+i][k]=t.value===''?0:+t.value;t.classList.remove('need');renderExtResults();tick();save()}
  else if(t.id==='eventEnd'){C().eventEnd=t.value;renderResults();save()}
  else if(t.id==='coinsNow'||t.id==='cpmObs'){const c=C();if(t.id==='coinsNow'){c.coinsNow=+t.value||0;c.coinsAt=Date.now()}else{c.coinsNow=coins();c.coinsAt=Date.now();c.cpmObs=+t.value||0}
   renderResults();save()}
@@ -373,7 +470,7 @@ document.addEventListener('input',e=>{const t=e.target;
  else if(t.dataset.k){const u=S.ups[+t.dataset.i];u[t.dataset.k]=t.value===''?0:+t.value;t.classList.remove('need');renderResults();save()}
  else if(t.id==='theme'){C().theme=t.value;redraw();$('theme').focus();save()}
  else if(t.dataset.c){C()[t.dataset.c]=t.tagName==='SELECT'?t.value:(t.value===''?0:+t.value);renderResults();save()}});
-document.addEventListener('change',e=>{if(e.target.dataset.f){renderShop();renderResults()}
+document.addEventListener('change',e=>{if(e.target.dataset.rl)renderRShop(),renderRes();if(e.target.dataset.f){renderShop();renderResults()}
  if(e.target.dataset.x&&/:p?lvl$/.test(e.target.dataset.x)){renderExt();renderExtResults();tick()}if(e.target.dataset.k||e.target.dataset.f)renderHist();
  if(e.target.id==='word'){const c=C();c.words={...(c.words||{}),[c.theme]:e.target.value.trim()};redraw();$('word').focus();save()}});
 /* ---------- export / import ---------- */
@@ -396,6 +493,7 @@ function summary(){const{now,list}=analyse(),c=C(),r=rate(),lines=[];
   ...(P.cut?[`Then stop: the other ${P.cut} upgrade(s) wouldn't pay for themselves before the event ends.`]:[]),'');
  S.ups.forEach(u=>{if(hasF(u))lines.push(`- ${u.name} formula: round(${u.base} x ${u.ratio}^level)`)});
  S.ups.forEach(u=>{const F=fit(u.hist);lines.push(`- ${u.name}: ${[...u.hist].sort((a,b)=>a[0]-b[0]).map(p=>p[0]+': '+p[1]).join(', ')||'none'}`+(F?` (fits: x${fmt(F.ratio,4)}/level R2 ${fmt(F.ex.r2,3)}; +${fmt(F.lin.b,2)}/level R2 ${fmt(F.lin.r2,3)})`:''))});
+ lines.push(...resLines());
  lines.push('','Backup (paste into Import backup to restore):','```json',backup(),'```');return lines.join('\n')}
 async function copyOut(text,what){const box=$('io');box.value=text;
  try{await navigator.clipboard.writeText(text);$('iomsg').textContent=`${what} copied to your clipboard. It's also in the box above.`}
@@ -406,10 +504,11 @@ function importBackup(){const raw=$('io').value.trim(),msg=$('iomsg');
  if(!N||!Array.isArray(N.ups)||typeof N.cfg!=='object'||!N.ups.every(u=>u&&typeof u.id==='string'&&Array.isArray(u.hist))){msg.textContent='That text is JSON, but not a backup from this page.';return}
  const known=new Set(S.ups.map(u=>u.id));
  S=migrate({ups:N.ups.filter(u=>known.has(u.id)).map(u=>({...U(u.id),...(u.base!=null?{base:+u.base,ratio:+u.ratio}:{}),...(u.max!=null?{max:+u.max}:{}),lvl:+u.lvl||0,cost:+u.cost||0,hist:u.hist.filter(p=>Array.isArray(p)&&p.length===2).map(p=>[+p[0],+p[1]])})),cfg:{...freshState().cfg,blizz:0,...N.cfg},
+  ...(N.res&&Array.isArray(N.res.ups)?{res:{cfg:Object.fromEntries(RCFG.map(([k])=>[k,+(N.res.cfg||{})[k]||0]).filter(([k,v])=>v||k!=='G')),ups:N.res.ups.filter(u=>u&&RES.some(r=>r.id===u.id)).map(u=>({id:u.id,lvl:Math.max(0,Math.round(+u.lvl||0)),cost:+u.cost||0}))}}:{}),
   ...(Array.isArray(N.ext)?{ext:N.ext.filter(e=>e&&typeof e.id==='string').map(e=>({id:e.id,name:String(e.name||e.id),per:String(e.per||''),...(e.pet?{pet:1,owned:e.owned?1:0}:{}),...(e.plvl!=null?{plvl:Math.max(1,Math.min(20,+e.plvl||1))}:{}),...(e.tag?{tag:String(e.tag)}:{}),...(e.base!=null?{base:+e.base,ratio:+e.ratio}:{}),...(e.wiki?{wiki:1}:{}),lvl:+e.lvl||0,...(e.max!=null?{max:+e.max}:{}),cost:+e.cost||0,hist:(Array.isArray(e.hist)?e.hist:[]).filter(p=>Array.isArray(p)&&p.length===2).map(p=>[+p[0],+p[1]])}))}:{})});
  known.forEach(id=>{if(!S.ups.some(u=>u.id===id))S.ups.push({...freshState().ups.find(u=>u.id===id)||{id,name:id,lvl:0,cost:0,hist:[]}})});
  redraw();save();$('iomsg').textContent=`Imported ${S.ups.length} upgrades and their history.`}
-function redraw(){shell();renderShop();renderCfg();renderExt();renderResults();renderHist()}
+function redraw(){shell();renderShop();renderCfg();renderExt();renderResults();renderHist();renderRCfg();renderRShop();renderRes()}
 document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;
  if(t.dataset.buy!=null){const u=S.ups[+t.dataset.buy];if(maxed(u))return;
   if(u.id==='spawn'){const L=levels(),f=parts(L).s0/parts({...L,spawn:L.spawn+1}).s0,c=C();c.obsLo=Math.round(c.obsLo*f*100)/100;c.obsHi=Math.round(c.obsHi*f*100)/100;renderCfg()}
@@ -422,12 +521,14 @@ document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)r
   if(e.pet){e.owned=1;if(PETS[e.id])e.plvl=1}else{e.hist=e.hist.filter(p=>p[0]!==+e.lvl).concat([[+e.lvl,+e.cost]]);e.lvl=+e.lvl+1;e.cost=0;const np=extPrice(e,e.lvl);e.cost=isFinite(np)?np:0}
   renderExt();renderResults();const ci=$('xc-'+i);if(ci&&!e.pet&&!extDone(e)){ci.classList.add('need');ci.focus();ci.select()}save()}
  if(t.dataset.xown!=null){S.ext[+t.dataset.xown].owned=0;renderExt();renderResults();save()}
+ if(t.dataset.tab){C().tab=t.dataset.tab;$('v-res').hidden=C().tab!=='res';$('v-snow').hidden=C().tab==='res';document.querySelectorAll('[data-tab]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.tab===C().tab));save()}
+ if(t.dataset.rbuy!=null)rBuy(+t.dataset.rbuy);
  if(t.dataset.io==='backup')copyOut(backup(),'Backup');
  if(t.dataset.io==='summary')copyOut(summary(),'Results');
  if(t.dataset.io==='import')importBackup();
  /* two presses within 5 seconds: everything back to unbought, keeping theme and event end */
  if(t.dataset.io==='fresh'){if(!t.dataset.armed){t.dataset.armed=1;t.textContent='Press again to reset everything';setTimeout(()=>{if($('freshBtn')){delete $('freshBtn').dataset.armed;$('freshBtn').textContent='Reset to unbought'}},5000);return}
-  const keep={theme:C().theme,words:C().words,eventEnd:C().eventEnd};S=migrate(freshState());Object.assign(S.cfg,keep);
+  const keep={theme:C().theme,words:C().words,eventEnd:C().eventEnd,tab:C().tab};S=migrate(freshState());Object.assign(S.cfg,keep);
   redraw();save();$('iomsg').textContent='Everything is back to unbought. To undo, paste your backup into the box and press Import backup.'}
  if(t.dataset.del){const[i,j]=t.dataset.del.split(':').map(Number);S.ups[i].hist.splice(j,1);renderHist();save()}
  if(t.dataset.add!=null){const i=+t.dataset.add,l=$('hl-'+i).value,c=$('hc-'+i).value;if(l===''||c==='')return;
