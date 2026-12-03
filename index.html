@@ -90,6 +90,12 @@ function migrate(S){S.cfg={burstPer:0.5,burstCount:10,burstChain:'chain',coinsNo
   {id:'crit',name:'Crit damage',per:'+0.02× crit damage',lvl:0,max:20,cost:800,hist:[[0,800]]},
   {id:'jingle',name:'Jingle Bug',per:'Pet',pet:1,owned:1,cost:150,hist:[]},
   {id:'coal',name:'Coal Sprite',per:'Pet',pet:1,owned:0,cost:3000,hist:[]}];
+ /* confirmed from the event wiki: price = base × 1.4^level for all four; pet effects; the Snowball one-off */
+ const XF={atk:600,tap:100,hp:150,crit:800};
+ S.ext.forEach(e=>{if(XF[e.id]&&e.base==null){e.base=XF[e.id];e.ratio=1.4}
+  if(e.id==='jingle'){if(!e.wiki&&+e.cost===150)e.cost=500;e.per='Pet: +5% coin income per level (not snowflakes)'}
+  if(e.id==='coal')e.per='Pet: +0.5% golden resource chance per level';e.wiki=1});
+ if(!S.ext.some(e=>e.id==='snowball'))S.ext.push({id:'snowball',name:'Snowball',per:'One-off: every 10 snowflakes, your snowball deals 2× damage',pet:1,tag:'one-off',owned:0,cost:100,hist:[],wiki:1});
  return S}
 migrate(S);
 const maxed=u=>u.max!=null&&+u.lvl>=u.max;
@@ -164,7 +170,7 @@ function shell(){document.getElementById('app')?.remove();const t=th();document.
 </div></section>
 <section class="band" style="padding-top:0"><div class="wrap">
  <h2>Other upgrades and pets</h2>
- <p class="mute sm" style="margin-top:0">These cost ${esc(w(2))} but don't raise your ${esc(w(1))} income, so they're not in the ranking or the plan above. Press <b>Bought</b> after buying to log the price and see the next one. Once two prices are logged, the page predicts the rest.</p>
+ <p class="mute sm" style="margin-top:0">These cost ${esc(w(2))} but don't raise your ${esc(w(1))} income, so they're not in the ranking or the plan above. Press <b>Bought</b> after buying to log the price and fill in the next one. Prices follow the event wiki: level 0 price × 1.4 per level, which matches the wiki's totals exactly.</p>
  <div class="best" style="margin-bottom:14px;padding:18px" id="budget"></div>
  <table class="stack"><thead><tr><th>Upgrade</th><th>Level</th><th>Next cost</th><th>Effect</th><th>Prices seen</th><th class="num">Cost to max</th><th class="num">ETA</th><th></th></tr></thead><tbody id="ext"></tbody></table>
 </div></section>
@@ -229,13 +235,14 @@ setInterval(tick,1000);
 /* ---------- other upgrades and pets (cost snowflakes, no income) ---------- */
 const extDone=e=>e.pet?!!e.owned:(e.max!=null&&+e.lvl>=e.max);
 function extPrice(e,l){if(e.pet)return e.owned?NaN:+e.cost;if(e.max!=null&&l>=e.max)return NaN;if(l===+e.lvl&&+e.cost>0)return +e.cost;
+ if(hasF(e))return formula(e,l);
  const h=e.hist.find(p=>p[0]===l);if(h)return h[1];const F=fit(e.hist);return F?Math.round(Math.exp(F.ex.a+F.ex.b*l)):NaN}
 /* total to finish an upgrade; with guess, unknown prices are filled in as current cost × guess per level */
 function extToMax(e,guess){if(extDone(e))return 0;if(e.pet)return +e.cost;let s=0;
  for(let l=+e.lvl;l<(e.max??+e.lvl+1);l++){let p=extPrice(e,l);if(!(p>0)&&guess)p=Math.round(+e.cost*guess**(l-e.lvl));if(!(p>0))return NaN;s+=p}return s}
 function renderExt(){$('ext').innerHTML=S.ext.map((e,i)=>{const done=extDone(e),F=fit(e.hist);
  const seen=e.pet?(e.owned?'Owned':''):e.hist.length?[...e.hist].sort((a,b)=>a[0]-b[0]).map(p=>`${esc(p[0])}: ${fmt(p[1],0)}`).join(', ')+(F?` <span class="pill">×${fmt(F.ratio,3)}/level</span>`:''):'';
- return`<tr><td class="nm">${esc(e.name)}${e.pet?' <span class="sm mute">pet</span>':''}</td>
+ return`<tr><td class="nm">${esc(e.name)}${e.pet?` <span class="sm mute">${esc(e.tag||'pet')}</span>`:''}</td>
  <td>${e.pet?(e.owned?'Owned':'Not owned'):`<span style="display:flex;align-items:center;gap:6px"><input class="w-l" type="number" min="0" step="1" data-x="${i}:lvl" value="${esc(e.lvl)}" aria-label="${esc(e.name)} level">${e.max!=null?`<span class="sm mute" style="white-space:nowrap">/ ${esc(e.max)}</span>`:''}</span>`}</td>
  <td><input class="w-c" type="number" min="0" step="any" id="xc-${i}" data-x="${i}:cost" value="${esc(e.cost)}" aria-label="${esc(e.name)} cost"></td>
  <td class="sm mute">${esc(e.per)}${e.pet?'':' per level'}</td><td class="sm">${seen}</td><td class="num" id="xm-${i}"></td><td class="num" id="xe-${i}"></td>
@@ -347,7 +354,7 @@ function summary(){const{now,list}=analyse(),c=C(),r=rate(),lines=[];
   `Event ends: ${c.eventEnd?new Date(Date.parse(c.eventEnd)).toLocaleString()+` (${isFinite(left())&&left()>0?dur(left()*60)+' left':'ended'})`:'not set'}`,'',
   '| Upgrade | Level | Next cost | Now | Gain next level | % per 1,000 | Pays back in | ETA |','|---|---|---|---|---|---|---|---|');
  [...list].sort((a,b)=>(isFinite(b.per)?b.per:-1)-(isFinite(a.per)?a.per:-1)).forEach(x=>{const pb=payback(x.cost,x.gain,r);lines.push(`| ${x.u.name} | ${x.u.lvl}${x.u.max!=null?'/'+x.u.max:''} | ${fmt(x.cost,0)} | ${desc[x.u.id](now)} | +${fmt(x.gain*100,3)}% | ${isFinite(x.per)?fmt(x.per,4)+'%':maxed(x.u)?'owned':'-'} | ${maxed(x.u)?'-':isFinite(pb)?dur(pb*60):'-'} | ${eta(x.u)} |`)});
- lines.push('','Other upgrades and pets (no income):',...S.ext.map(e=>e.pet?`- ${e.name} (pet): ${e.owned?'owned':'not owned'}, cost ${fmt(+e.cost,0)}`:
+ lines.push('','Other upgrades and pets (no income):',...S.ext.map(e=>e.pet?`- ${e.name} (${e.tag||'pet'}; ${e.per}):${e.owned?'owned':'not owned'}, cost ${fmt(+e.cost,0)}`:
   `- ${e.name} (${e.per} per level): level ${e.lvl}/${e.max??'?'}, next cost ${fmt(+e.cost,0)}, prices seen ${e.hist.map(p=>p[0]+': '+p[1]).join(', ')||'none'}, cost to max ${isFinite(extToMax(e))?fmt(extToMax(e),0):'unknown (~'+fmt(extToMax(e,1.4),0)+' if x1.4/level)'}`));
  { const P2=plan(100),T=left(),r2=rate();if(r2>0&&isFinite(T))lines.push(`Spare by event end after the buying plan: ~${fmt(P2.end.c+P2.end.r*Math.max(0,T-P2.end.t),0)}`)}
  lines.push('','Assumptions: '+cfgDefs.map(([k,l])=>`${l.replace('{C}',w(3))} = ${c[k]}`).join('; '),
@@ -367,7 +374,7 @@ function importBackup(){const raw=$('io').value.trim(),msg=$('iomsg');
  if(!N||!Array.isArray(N.ups)||typeof N.cfg!=='object'||!N.ups.every(u=>u&&typeof u.id==='string'&&Array.isArray(u.hist))){msg.textContent='That text is JSON, but not a backup from this page.';return}
  const known=new Set(S.ups.map(u=>u.id));
  S=migrate({ups:N.ups.filter(u=>known.has(u.id)).map(u=>({...U(u.id),...(u.base!=null?{base:+u.base,ratio:+u.ratio}:{}),...(u.max!=null?{max:+u.max}:{}),lvl:+u.lvl||0,cost:+u.cost||0,hist:u.hist.filter(p=>Array.isArray(p)&&p.length===2).map(p=>[+p[0],+p[1]])})),cfg:N.cfg,
-  ...(Array.isArray(N.ext)?{ext:N.ext.filter(e=>e&&typeof e.id==='string').map(e=>({id:e.id,name:String(e.name||e.id),per:String(e.per||''),...(e.pet?{pet:1,owned:e.owned?1:0}:{}),lvl:+e.lvl||0,...(e.max!=null?{max:+e.max}:{}),cost:+e.cost||0,hist:(Array.isArray(e.hist)?e.hist:[]).filter(p=>Array.isArray(p)&&p.length===2).map(p=>[+p[0],+p[1]])}))}:{})});
+  ...(Array.isArray(N.ext)?{ext:N.ext.filter(e=>e&&typeof e.id==='string').map(e=>({id:e.id,name:String(e.name||e.id),per:String(e.per||''),...(e.pet?{pet:1,owned:e.owned?1:0}:{}),...(e.tag?{tag:String(e.tag)}:{}),...(e.base!=null?{base:+e.base,ratio:+e.ratio}:{}),...(e.wiki?{wiki:1}:{}),lvl:+e.lvl||0,...(e.max!=null?{max:+e.max}:{}),cost:+e.cost||0,hist:(Array.isArray(e.hist)?e.hist:[]).filter(p=>Array.isArray(p)&&p.length===2).map(p=>[+p[0],+p[1]])}))}:{})});
  known.forEach(id=>{if(!S.ups.some(u=>u.id===id))S.ups.push({...JSON.parse(document.getElementById('state').textContent).ups.find(u=>u.id===id)||{id,name:id,lvl:0,cost:0,hist:[]}})});
  redraw();save();$('iomsg').textContent=`Imported ${S.ups.length} upgrades and their history.`}
 function redraw(){shell();renderShop();renderCfg();renderExt();renderResults();renderHist()}
