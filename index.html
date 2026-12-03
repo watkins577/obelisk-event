@@ -154,15 +154,29 @@ const BOONS=[['mgrit',"Miner's Grit",0,'+3 resource tap damage',8],['ember','Emb
  ['storm','Storm Blade',3,'−0.3s attack time',1],['kr',"King's Ransom",3,'1.20× coin income, +25% refining speed',1]
 ].map(([id,name,r,eff,max])=>({id,name,rar:RAR[r],eff,max}));
 ORE_FX.push(['boon:wild','auto',3],['boon:titan','auto',2],['boon:titan','tap',8],['boon:mgrit','tap',3],['boon:veins','field',2]);COIN_FX.push(['boon:lucky',15]);
+/* combat: what each upgrade adds to your stats, or takes off the enemy's (the enemy's stats screen already shows those cuts) */
+const CB_FX=[['snow:atk','atk',2],['res:gatk','atk',5],['res:batk','atk',1],['res:catk','atk',2],['coin:str','atk',1],['coin:lblade','atk',1],['coin:eoc','atk',2],['boon:whet','atk',4],['boon:giant','atk',5],['boon:crown','atk',15],
+ ['snow:hp','hp',6],['res:ghp','hp',15],['res:bhp','hp',4],['coin:vit','hp',4],['coin:jugg','hp',80],['coin:gba','hp',3],['coin:bigger','hp',8],['boon:ember','hp',15],['boon:giant','hp',25],['boon:dragon','hp',60],
+ ['res:satk','atime',-.02],['coin:bers','atime',-.25],['coin:lblade','atime',-.03],['boon:qwraps','atime',-.1],['boon:storm','atime',-.3],['coin:swift','aspd',.02],
+ ['res:ccrit','crit',1],['coin:prec','crit',1],['coin:eoc','crit',1],['boon:hawk','crit',3],['boon:crown','crit',5],
+ ['snow:crit','cd',.02],['res:gcrit','cd',.05],['coin:fero','cd',.05],['coin:exec','cd',.5],['boon:edge','cd',.5],
+ ['res:sarm','arm',1],['coin:tough','arm',1],['coin:gba','arm',1],['boon:iron','arm',2],['boon:crown','arm',4],
+ ['res:sreg','regen',.4],['coin:recov','regen',.2],['boon:dew','regen',1],['boon:dragon','regen',1],
+ ['coin:foot','dodge',1],['coin:qstep','dodge',.5],['boon:frost','dodge',4],['coin:keen','acc',1],['coin:qstep','acc',.5],
+ ['res:gls','lsc',.3],['coin:blood','lsc',.3],['coin:leech','lsa',.5],
+ ['coin:shred','earm',-1],['boon:rune','earm',-2],['coin:weary','eatk',-1],['coin:psap','eatk',-1],['boon:rune','eatk',-1],['coin:ice','ecd',-.05],['coin:psap','ecd',-.02],['coin:leech','etime',.02]];
+const CB_BASE={hp:100,atk:5,atime:2,crit:0,cd:1.5,arm:0,regen:0,dodge:0,acc:0,lsc:0,lsa:0}; /* guesses until you type your stats */
+const ENEMY=[['hp','Max health'],['atk','Attack damage'],['arm','Armor'],['acc','Accuracy %'],['dodge','Dodge %'],['crit','Crit chance %'],['cd','Crit damage ×'],['regen','Health regen /s'],['time','Attack time (s)'],['coins','Coins dropped']];
 const BD=id=>BOONS.find(b=>b.id===id), SD=id=>SNOW.find(d=>d.id===id), ED=id=>EXT.find(e=>e.id===id), RD=id=>REF.find(r=>r.id===id), TD=id=>TRAIN.find(t=>t.id===id);
 const snowPrice=(d,l)=>l>=d.max?NaN:Math.round(d.base*d.ratio**l), extPrice=(e,l)=>l>=e.max?NaN:Math.round(e.base*1.4**l);
 const refPrice=(r,l)=>l>=r.max?NaN:r.costs?r.costs[l]:Math.round(r.base*1.4**l), tPrice=(t,l)=>l>=t.max?NaN:Math.round(t.base*t.ratio**l);
-const TABS=[['snow','Snowflakes'],['res','Resources'],['coin','Coins'],['boon','Boons']];
+const TABS=[['over','Overview'],['snow','Snowflakes'],['res','Resources'],['coin','Coins'],['boon','Boons'],['fight','Combat']];
 const tabOf=k=>({sf:'snow',snow:'snow',pet:'snow',res:'res',coin:'coin',boon:'boon'})[k.split(':')[0]];
 /* game stats you can type in at the bottom of each tab: blank uses the value worked out from your levels */
 const OV={snow:[['auto','Auto catch %'],['tLo','Spawn time, shortest (s)'],['tHi','Spawn time, longest (s)'],['gold','Golden chance %'],['G','Golden multiplier ×'],['rb','Rainbow chance %'],['R','Rainbow multiplier ×']],
  res:[['T','Resource spawn time (s)'],['auto','Auto mine % (each roll)'],['gold','Golden resource chance %'],['G','Golden multiplier ×'],['tap','Tap damage'],['field','Max resources on field']],
- coin:[['P','Coin income % (total, as the game shows it)']]};
+ coin:[['P','Coin income % (total, as the game shows it)']],
+ combat:[['hp','Max health'],['atk','Attack damage'],['atime','Attack time (s)'],['crit','Crit chance %'],['cd','Crit damage ×'],['arm','Armor'],['regen','Health regen /s'],['dodge','Dodge %'],['acc','Accuracy %'],['lsc','Lifesteal chance %'],['lsa','Lifesteal amount %']]};
 
 /* ---------- themes ---------- */
 const ico=(inner,vb='-12 -12 24 24')=>`<svg class="flake" viewBox="${vb}" aria-hidden="true">${inner}</svg>`;
@@ -174,12 +188,12 @@ const THEMES={
 
 /* ---------- state ---------- */
 function freshState(){return{v:2,cfg:{tab:'snow',theme:'christmas',words:{christmas:'snowflakes'},eventEnd:'2027-01-01T00:00',planN:10,coinsNow:0,coinsAt:0,cpmObs:0,manual:0},
- snow:{lv:{},ext:{},pets:{}},res:{lv:{},cfg:{roll2:'yes',unl:4,manual:0},held:ORES.map(()=>[0,0]),samp:null,meas:null},coin:{lv:{},cfg:{cpm:0}},boon:{lv:{},pick:['','',''],goal:'coins'},ov:{snow:{},res:{},coin:{}},t:0}}
+ snow:{lv:{},ext:{},pets:{}},res:{lv:{},cfg:{roll2:'yes',unl:4,manual:0},held:ORES.map(()=>[0,0]),samp:null,meas:null},coin:{lv:{},cfg:{cpm:0}},boon:{lv:{},pick:['','',''],goal:'coins'},fight:{enemy:{},label:''},ov:{snow:{},res:{},coin:{},combat:{}},t:0}}
 let S=freshState();
 /* builds a clean state from a save, a backup or an older version of this page (only known fields, all checked) */
 function build(N){N=N&&typeof N==='object'?N:{};const F=freshState(),cl=(v,a,b)=>Math.max(a,Math.min(b,Math.round(num(v)))),obj=v=>v&&typeof v==='object'&&!Array.isArray(v)?v:{};
  const nc=obj(N.cfg);S=F;
- F.cfg.tab=['snow','res','coin','boon'].includes(nc.tab)?nc.tab:'snow';
+ F.cfg.tab=TABS.some(([k])=>k===nc.tab)?nc.tab:'snow';
  F.cfg.theme=nc.theme==='winter'?'christmas':nc.theme in THEMES?nc.theme:'christmas';
  F.cfg.words=Object.fromEntries(Object.entries(obj(nc.words)).filter(([k,v])=>k in THEMES&&typeof v==='string').map(([k,v])=>[k,v.slice(0,40)]));if(!Object.keys(F.cfg.words).length)F.cfg.words={christmas:'snowflakes'};
  if(typeof nc.eventEnd==='string')F.cfg.eventEnd=nc.eventEnd.slice(0,20);
@@ -204,6 +218,8 @@ function build(N){N=N&&typeof N==='object'?N:{};const F=freshState(),cl=(v,a,b)=
  const take=(tab,k,v,calc)=>{if(v==null||v===''||!isFinite(+v))return;if(nov||Math.abs(+v-calc)>Math.max(.01,Math.abs(calc)*.005))F.ov[tab][k]=+v};
  OV.snow.forEach(([k])=>take('snow',k,nov?obj(nov.snow)[k]:+nc.obsLo===12&&+nc.obsHi===20?null:{tLo:nc.obsLo,tHi:nc.obsHi}[k],snowCalc(k,lv)));
  OV.res.forEach(([k])=>take('res',k,nov?obj(nov.res)[k]:rc[k],oreCalc(k,L)));
+ if(nov)OV.combat.forEach(([k])=>take('combat',k,obj(nov.combat)[k],0));
+ const nf=obj(N.fight),ne=obj(nf.enemy);ENEMY.forEach(([k])=>{const v=ne[k];if(v!=null&&v!==''&&isFinite(+v))F.fight.enemy[k]=+v});F.fight.label=typeof nf.label==='string'?nf.label.slice(0,60):'';
  take('coin','P',nov?obj(nov.coin).P:(num(cc.P)>0?cc.P:null),coinCalcShown(L));
  F.t=num(N.t);return F}
 const C=()=>S.cfg;
@@ -277,7 +293,9 @@ function setLv(k,v){const[t,id]=k.split(':'),mx=keyMax(k),n=Math.max(t==='pet'?1
 function bumpOv(A,B){const o=S.ov,sf=L=>Object.fromEntries(SNOW.map(d=>[d.id,L['sf:'+d.id]]));
  for(const k in o.res)if(o.res[k]!=null)o.res[k]=rnd(oreVal(k,A,B));
  if(o.coin.P!=null)o.coin.P=Math.round(coinShown(A,B)*10)/10;
- const sa=sf(A),sb=sf(B);for(const k in o.snow)if(o.snow[k]!=null)o.snow[k]=rnd(snowVal(k,sa,sb))}
+ const sa=sf(A),sb=sf(B);for(const k in o.snow)if(o.snow[k]!=null)o.snow[k]=rnd(snowVal(k,sa,sb));
+ for(const k in o.combat)if(o.combat[k]!=null)o.combat[k]=rnd(cbVal(k,A,B));
+ const e=S.fight.enemy,ea=enemyAt(A,B);['atk','arm','cd','time'].forEach(k=>{if(e[k]!=null)e[k]=rnd(ea[k])})}
 function buy(k){const[t,id]=k.split(':'),cost=priceOf(k),B=allLv();if(t==='boon'?B[k]>=BD(id).max:!(cost>0))return;
  if(t==='sf'||t==='snow'||t==='pet'){C().coinsNow=Math.max(0,Math.round(coins()-cost));C().coinsAt=Date.now()}
  if(t==='sf')S.snow.lv[id]++;else if(t==='snow')S.snow.ext[id]++;else if(t==='pet')S.snow.pets[id]={owned:1,plvl:1};else if(t==='res')S.res.lv[id]++;else if(t==='boon'){S.boon.lv[id]++;S.boon.pick=['','','']}else S.coin.lv[id]++;
@@ -385,6 +403,33 @@ ${ovSection('coin','Game stats',`The game's coin % is your total coin income aga
  <p class="sm mute">Boon list from the event wiki. More boon slots come from the Gem Bar upgrade Unlock a Boon, on the Resources tab.</p>
 </div></section>
 </div>
+<div id="v-over"${C().tab==='over'?'':' hidden'}>
+<section class="band"><div class="wrap">
+ <h1>What's the best buy right now?</h1>
+ <p class="mute" style="margin:6px 0 0">The best next buy for each currency, by what it gains for its price. Each currency is ranked on its own, since they can't be swapped for each other. <b>Can afford</b> uses the ${esc(w(2))} and bars you've typed in on their tabs.</p>
+ <div class="scroll" style="margin-top:14px"><table class="stack"><thead><tr><th>Currency</th><th>For</th><th>Best buy</th><th class="num">Gives</th><th class="num">Cost</th><th class="num">Can afford</th><th></th></tr></thead><tbody id="otab"></tbody></table></div>
+ <p class="sm mute" id="ofight"></p><p class="sm" id="onote"></p>
+</div></section>
+</div>
+<div id="v-fight"${C().tab==='fight'?'':' hidden'}>
+<section class="band"><div class="wrap">
+ <h1>How do you do in a fight?</h1>
+ <p class="mute" style="margin:6px 0 0">Type the enemy you want to beat from its stats screen, and your own stats under Game stats. Every upgrade that helps in fights, on any tab, is then ranked by how much stronger it makes you.</p>
+ <div class="bests" id="fsum" style="margin-top:18px"></div>
+</div></section>
+<section class="band" style="padding-top:0"><div class="wrap">
+ <h2>The enemy</h2>
+ <p class="sm mute" style="margin-top:0">Type what its stats screen shows. Your upgrades that lower enemy stats are already counted there, so after you press Bought on one, these move to match.</p>
+ <div class="grid"><label>Which enemy (optional)<input data-en="label" placeholder="e.g. Wave 87 Snowman"></label>${ENEMY.map(([k,l])=>`<label>${esc(l)}<input type="number" min="0" step="any" data-en="${k}"></label>`).join('')}</div>
+</div></section>
+<section class="band" style="padding-top:0"><div class="wrap">
+ <h2>Upgrades that help in fights</h2>
+ <p class="sm mute" style="margin-top:0" id="fnote"></p>
+ <div class="scroll"><table class="stack"><thead><tr><th>Upgrade</th><th>On tab</th><th class="num">Level</th><th class="num">Next cost</th><th class="num">Damage</th><th class="num">Lasting</th><th class="num">Fight strength</th><th></th></tr></thead><tbody id="ftab"></tbody></table></div>
+ <p class="sm mute"><b>Fight strength</b> is how long you last divided by how long a kill takes: above 1 you win. Once nothing can beat you, it ranks by faster kills instead. The wiki gives no combat formulas, so armor is taken off each hit before crits (as with the Obelisk), hit chance is 100% minus (dodge − accuracy), and attack speed divides attack time. The Snowball isn't counted.</p>
+</div></section>
+${ovSection('combat','Your combat stats',`Type your stats from the game's stats screen. Leave one blank to use the worked-out value, which starts from a guess until you type it.`)}
+</div>
 <section class="band"><div class="wrap">
  <h2>Export and import</h2>
  <p class="mute sm" style="margin-top:0"><b>Copy backup</b> gives you everything as one block of text to keep or move to another device. <b>Import backup</b> loads a backup you paste into the box (it replaces what's here). <b>Copy results for Claude</b> gives a readable summary with the backup attached, ready to paste into a chat. <b>Reset to unbought</b> puts every upgrade back to level 0 (press it twice); copy a backup first.</p>
@@ -461,18 +506,19 @@ function tick(){if(!$('wallet'))return;const r=rate(),T=left();
 setInterval(tick,1000);
 
 /* ---------- resources tab ---------- */
-function refList(){const L=allLv(),o0=ore(L,L),m0=coinMult(L,L);
+function refList(){const L=allLv(),o0=ore(L,L),m0=coinMult(L,L),f0=fight(L,L);
  return REF.map(r=>{const k='res:'+r.id,l=L[k],mx=l>=r.max,cost=refPrice(r,l),N={...L,[k]:l+1};
   const og=mx?0:gainOf(ore(N,L).perMin,o0.perMin),cg=mx?0:coinMult(N,L)/m0-1,kind=og>1e-12?'ore':cg>1e-12?'coins':'',g=kind==='ore'?og:cg;
   let tm=0;for(let i=l;i<r.max;i++)tm+=refPrice(r,i);const bh=barsHour(r.bar,o0);
-  return{r,k,l,mx,cost,g,kind,tm,per:kind&&cost>0?g/cost*100:NaN,takes:mx?'':bh>0?dur(cost/bh*3600):'–'}})}
+  const fg=mx?0:fScore(k,L,f0);
+  return{r,k,l,mx,cost,g,kind,tm,fg,pf:fg>1e-12&&cost>0?fg/cost*100:NaN,per:kind&&cost>0?g/cost*100:NaN,takes:mx?'':bh>0?dur(cost/bh*3600):'–'}})}
 function renderRes(){if(!$('rshop'))return;const list=refList(),L=allLv(),o=ore(L,L),c=S.res.cfg,best=(a,kind)=>a.filter(x=>x.kind===kind&&isFinite(x.per)).sort((p,q)=>q.per-p.per)[0];
- $('rbest').innerHTML=Object.entries(BARS).map(([b,n])=>{const a=list.filter(x=>x.r.bar===b),bs=[best(a,'ore'),best(a,'coins')].filter(Boolean);
-  return`<div class="card${bs.length?' top1':''}"><div class="sm"><b>Best for ${esc(n)}</b></div>${bs.length?bs.map(x=>`<div class="big">${esc(x.r.name)}</div><div>${pct(x.g)} ${x.kind} for ${fmt(x.cost,0)}${x.takes&&x.takes!=='–'?` · takes ${esc(x.takes)}`:''}</div>`).join(''):`<div class="big">Nothing</div><div class="sm">Nothing left here raises income.</div>`}</div>`}).join('');
+ $('rbest').innerHTML=Object.entries(BARS).map(([b,n])=>{const a=list.filter(x=>x.r.bar===b),bs=[best(a,'ore'),best(a,'coins')].filter(Boolean).map(x=>({x,g:x.g,what:x.kind})),bf=a.filter(x=>isFinite(x.pf)).sort((p,q)=>q.pf-p.pf)[0];if(bf)bs.push({x:bf,g:bf.fg,what:'fight strength'});
+  return`<div class="card${bs.length?' top1':''}"><div class="sm"><b>Best for ${esc(n)}</b></div>${bs.length?bs.map(({x,g,what})=>`<div class="big">${esc(x.r.name)}</div><div>${pct(g)} ${what} for ${fmt(x.cost,0)}${x.takes&&x.takes!=='–'?` · takes ${esc(x.takes)}`:''}</div>`).join(''):`<div class="big">Nothing</div><div class="sm">Nothing left here raises income.</div>`}</div>`}).join('');
  $('rores').innerHTML=`<div><div class="sm mute">All ores</div><b class="big" style="font-size:22px">${fmt(ORES.reduce((a,x,i)=>a+oreHour(o,i),0),0)}</b><span class="sm"> /hour</span></div>`+ORES.map((x,i)=>i<unl()||measured()?`<div><div class="sm mute">${x[0]}</div><b class="big" style="font-size:22px">${fmt(oreHour(o,i),0)}</b><span class="sm"> /hour</span><div class="sm">${fmt(oreHour(o,i)/x[2],1)} bars/hour</div></div>`:`<div><div class="sm mute">${x[0]}</div><span class="sm">Not unlocked</span></div>`).join('');
  $('rnote').textContent=`${fmt(o.T,2)}s between spawns; ${fmt(o.am*100,1)}% of ores auto mined${c.roll2==='no'?'':` (${fmt(o.a*100,1)}% a roll, two rolls each)`}${c.manual>0?`, ${fmt(o.caught*100,1)}% with your tapping`:''}; each ore worth ×${fmt(o.E,3)} on average with golden ones. ${measured()?'Ore numbers use your measured sample.':'Spawns are split evenly between the ore types you have unlocked until you measure them (Game stats, below).'}`;
  $('rshop').innerHTML=list.map(x=>`<tr id="${rowId(x.k)}"><td class="nm">${esc(x.r.name)} <span class="sm mute">${esc(x.r.eff)}</span></td><td class="sm">${esc(BARS[x.r.bar])}</td><td>${lvIn(x.k,x.l,x.r.max,x.r.name)}</td>
-  <td class="num">${x.mx?'–':fmt(x.cost,0)}</td><td class="num">${x.mx?'–':fmt(x.tm,0)}</td><td class="num">${x.kind?pct(x.g)+' '+x.kind:x.mx?'':'–'}</td><td class="num">${isFinite(x.per)?fmt(x.per*100,2)+'%':''}</td><td class="num">${esc(x.takes)}</td><td>${buyBtn(x.k,x.mx)}</td></tr>`).join('');
+  <td class="num">${x.mx?'–':fmt(x.cost,0)}</td><td class="num">${x.mx?'–':fmt(x.tm,0)}</td><td class="num">${[x.kind?pct(x.g)+' '+x.kind:'',x.fg>1e-12?pct(x.fg)+' fights':''].filter(Boolean).join(', ')||(x.mx?'':'–')}</td><td class="num">${isFinite(x.per)?fmt(x.per*100,2)+'%':''}</td><td class="num">${esc(x.takes)}</td><td>${buyBtn(x.k,x.mx)}</td></tr>`).join('');
  renderElse('res','ore')}
 function renderHeld(){if(!$('rheld'))return;const sp=S.res.samp;$('rheld').innerHTML=ORES.map((o,i)=>{const h=S.res.held[i];return`<tr><td class="nm">${o[0]} <span class="sm mute">${o[2]} per bar</span></td>
  <td><input class="w-c" type="number" min="0" step="1" data-held="${i}:0" value="${esc(h[0]||0)}" aria-label="${o[0]}"></td><td><input class="w-c" type="number" min="0" step="1" data-held="${i}:1" value="${esc(h[1]||0)}" aria-label="${o[0]} bars"></td>
@@ -489,20 +535,82 @@ function sample(k){const r=S.res,per=ore(allLv()).perMin;
  else{r.meas=null;r.samp=null}
  renderAll();save()}
 
+/* ---------- combat model: your stats against the enemy you type in. The wiki has no combat formulas, so these are assumptions:
+   armor takes its value off each hit before crits (the wiki's rule for the Obelisk); hit chance = 100% − (dodge − accuracy);
+   attack time = (base − seconds off) ÷ (1 + attack speed), never under the game's 0.4s cap; lifesteal heals amount% of a hit, chance% of the time ---------- */
+const cbSum=(k,L)=>CB_FX.reduce((a,[key,kk,per])=>a+(kk===k?per*(L[key]||0):0),0);
+function cbCalc(k,L){if(k==='atime')return Math.max(.4,(CB_BASE.atime+cbSum('atime',L))/(1+cbSum('aspd',L)));return CB_BASE[k]+cbSum(k,L)}
+function cbVal(k,L,L0=allLv()){const o=S.ov.combat[k];if(o==null)return cbCalc(k,L);
+ if(k==='atime'){const B=o*(1+cbSum('aspd',L0))-cbSum('atime',L0);return Math.max(.4,(B+cbSum('atime',L))/(1+cbSum('aspd',L)))}
+ return o+cbCalc(k,L)-cbCalc(k,L0)}
+/* the enemy's screen already shows your cuts to its stats, so later buys move it from there */
+function enemyAt(L,L0=allLv()){const e=S.fight.enemy,d=k=>cbSum(k,L)-cbSum(k,L0),n=(k,v)=>e[k]==null?v:+e[k];
+ return{hp:n('hp',0),atk:Math.max(0,n('atk',0)+d('eatk')),arm:Math.max(0,n('arm',0)+d('earm')),acc:n('acc',0),dodge:n('dodge',0),crit:n('crit',0),cd:Math.max(1,n('cd',1.5)+d('ecd')),regen:n('regen',0),time:Math.max(.05,n('time',0)+d('etime')),coins:n('coins',0)}}
+const enemySet=()=>{const e=S.fight.enemy;return e.hp>0&&e.atk!=null&&e.time>0};
+function fight(L,L0=allLv()){const E=enemyAt(L,L0),P=Object.fromEntries(OV.combat.map(([k])=>[k,cbVal(k,L,L0)]));
+ const hit=clamp01(1-(E.dodge-P.acc)/100),per=Math.max(0,P.atk-E.arm)*(1+clamp01(P.crit/100)*(Math.max(1,P.cd)-1)),pT=Math.max(.4,P.atime);
+ const dps=hit*per/pT,heal=dps*clamp01(P.lsc/100)*Math.max(0,P.lsa)/100;
+ const eHit=clamp01(1-(P.dodge-E.acc)/100),eper=Math.max(0,E.atk-P.arm)*(1+clamp01(E.crit/100)*(E.cd-1)),edps=eHit*eper/E.time;
+ const pNet=dps-E.regen,eNet=edps-P.regen-heal,ttk=pNet>0?E.hp/pNet:Infinity,ttd=eNet>0?P.hp/eNet:Infinity;
+ return{P,E,hit,eHit,per,dps,heal,edps,ttk,ttd,str:ttk===Infinity?0:ttd===Infinity?Infinity:ttd/ttk,kills:ttk===Infinity?0:ttd===Infinity?Infinity:Math.floor(ttd/ttk),cpm:E.coins>0&&isFinite(ttk)?E.coins*60/ttk:0,ok:enemySet()}}
+/* fight strength = how long you last ÷ how long a kill takes; once you can't lose, faster kills are what count */
+function fScore(k,L,f0){if(!f0.ok)return 0;const f1=fight({...L,[k]:(L[k]||0)+1},L);
+ if(f0.ttd===Infinity||f1.ttd===Infinity&&f0.ttk===Infinity)return gainOf(1/f1.ttk,1/f0.ttk);if(f1.str===Infinity)return BIG;return gainOf(f1.str,f0.str)}
+const cpmUse=()=>+S.coin.cfg.cpm>0?+S.coin.cfg.cpm:fight(allLv(),allLv()).cpm;
+const CUR={sf:()=>w(2),snow:()=>w(2),res:k=>BARS[RD(k.split(':')[1]).bar],coin:()=>'Christmas Coins'};
+function cbKeys(){return[...new Set(CB_FX.map(f=>f[0]))]}
+function fightRows(){const L=allLv(),f0=fight(L,L);return cbKeys().filter(k=>!(k.startsWith('coin:')&&tLocked(TD(k.slice(5))))).map(k=>{const t=k.split(':')[0],l=L[k]||0,max=keyMax(k),mx=l>=max,off=t==='pet'&&!l;
+ const g=mx||!f0.ok?0:fScore(k,L,f0),f1=mx||!f0.ok?null:fight({...L,[k]:l+1},L),cost=priceOf(k);
+ return{k,t,l,max,mx,g,cost,dps:f1?gainOf(f1.dps,f0.dps):0,tough:f1&&isFinite(f0.ttd)?(isFinite(f1.ttd)?f1.ttd/f0.ttd-1:BIG):0,cur:CUR[t]?CUR[t](k):t==='boon'?'boon pick':''}})}
+const tm=x=>x===Infinity?'never':dur(x);
+function renderFight(){if(!$('fsum'))return;const L=allLv(),f=fight(L,L),P=f.P;
+ document.querySelectorAll('[data-en]').forEach(i=>{if(document.activeElement!==i)i.value=i.dataset.en==='label'?S.fight.label:S.fight.enemy[i.dataset.en]??''});
+ const card=(t,b,sm='')=>`<div class="card"><div class="sm"><b>${t}</b></div><div class="big">${b}</div><div class="sm">${sm}</div></div>`;
+ $('fsum').innerHTML=!f.ok?`<div class="card"><div class="sm"><b>No enemy yet</b></div><div class="sm">Type an enemy's health, attack damage and attack time below (more if you can) to see how the fight goes.</div></div>`+card('Your damage per second',fmt(f.dps,1),`${fmt(f.per,1)} a hit on average every ${fmt(P.atime,2)}s`)
+  :card(f.str>=1?'You win this fight':'You lose this fight',f.str===Infinity?'Can\'t lose':'×'+fmt(f.str,2)+' strength',f.str===Infinity?'It can\'t out-damage your healing.':`You last ${tm(f.ttd)}; a kill takes ${tm(f.ttk)}.`)
+  +card('Kill time',tm(f.ttk),`${fmt(f.dps,1)} damage a second: ${fmt(f.hit*100,0)}% of hits land, ${fmt(f.per,1)} each on average after its ${fmt(f.E.arm,0)} armor`)
+  +card('Enemies in a row',f.kills===Infinity?'No limit':fmt(f.kills,0),`It deals ${fmt(f.edps,1)} a second; you heal ${fmt(P.regen+f.heal,2)} a second (not counting healing between fights)`)
+  +(f.cpm>0?card('Coins a minute','~'+fmt(f.cpm,0),'From kill time alone, so walking between enemies makes it lower'):'');
+ const rows=fightRows().filter(x=>!x.mx||x.l).sort((a,b)=>b.g-a.g||a.k.localeCompare(b.k)),TN=Object.fromEntries(TABS);
+ $('ftab').innerHTML=rows.map(x=>`<tr><td class="nm">${esc(keyName(x.k))} <span class="sm mute">${esc(keyEff(x.k))}</span></td><td class="sm">${TN[tabOf(x.k)]}</td><td class="num">${x.l} / ${x.max}</td>
+  <td class="num">${x.mx?'maxed':isFinite(x.cost)?fmt(x.cost,0)+' <span class="sm mute">'+esc(x.cur)+'</span>':esc(x.t==='pet'?'levels by itself':x.cur||'–')}</td>
+  <td class="num">${x.mx?'':x.dps>1e-12?pct(x.dps):'–'}</td><td class="num">${x.mx?'':x.tough>1e-12?pct(x.tough):'–'}</td><td class="num">${x.mx?'':x.g>1e-12?'<b>'+pct(x.g)+'</b>':f.ok?'–':''}</td><td><button class="ghost" data-go="${x.k}">Go to it</button></td></tr>`).join('');
+ $('fnote').textContent=f.ok?'':'Gains show once an enemy is typed in.'}
+function fightSummary(){const L=allLv(),f=fight(L,L),P=f.P;
+ return`COMBAT: you ${OV.combat.map(([k,l])=>`${l} ${fmt(P[k],2)}`).join(', ')}; typed: ${OV.combat.filter(([k])=>S.ov.combat[k]!=null).map(([k])=>k).join(', ')||'none'}\n`+(f.ok?`Enemy${S.fight.label?' ('+S.fight.label+')':''}: `+ENEMY.map(([k,l])=>`${l} ${fmt(f.E[k],2)}`).join(', ')+`\nYour dps ${fmt(f.dps,2)}, its dps ${fmt(f.edps,2)}, kill time ${tm(f.ttk)}, you last ${tm(f.ttd)}, strength ${f.str===Infinity?'unlimited':fmt(f.str,3)}\nBest for fights: `+fightRows().filter(x=>x.g>1e-12).sort((a,b)=>b.g-a.g).slice(0,8).map(x=>`${keyName(x.k)} ${pct(x.g,3)} (${isFinite(x.cost)?fmt(x.cost,0)+' '+x.cur:x.cur})`).join('; '):'No enemy typed.')}
+
+/* ---------- overview: the best buy for each currency ---------- */
+function renderOver(){if(!$('otab'))return;const rows=[],L=allLv(),TN=Object.fromEntries(TABS),go=k=>`<button class="ghost" data-go="${k}">Go to it</button>`;
+ const add=(cur,what,k,name,gives,cost,have)=>rows.push({cur,what,k,name,gives,cost,have});
+ const{list}=analyse(),cpm=rate(),T=left(),ok=list.filter(x=>isFinite(x.per)&&!(cpm>0&&isFinite(T)&&Math.max(0,x.cost-coins())/cpm+payback(x.cost,x.gain,cpm)>T)).sort((a,b)=>b.per-a.per)[0];
+ add(w(3),w(1)+' income',ok&&'sf:'+ok.d.id,ok?ok.d.name:'',ok?pct(ok.gain)+' income':'',ok?ok.cost:NaN,coins());
+ const fr=fightRows().filter(x=>x.g>1e-12&&isFinite(x.cost)&&x.cost>0),fb=pred=>fr.filter(pred).sort((a,b)=>b.g/b.cost-a.g/a.cost)[0];
+ const sfb=fb(x=>x.t==='snow');add(w(3),'fights',sfb&&sfb.k,sfb?keyName(sfb.k):'',sfb?pct(sfb.g)+' fight strength':'',sfb?sfb.cost:NaN,coins());
+ const rl=refList();Object.entries(BARS).forEach(([b,n])=>{const a=rl.filter(x=>x.r.bar===b),i=ORES.findIndex(o=>o[3]===b),have=i<0?NaN:+(S.res.held[i]||[])[1]||0;
+  [['ore income','ore','per'],['coin income','coins','per'],['fights',null,'pf']].forEach(([what,kind,key])=>{const x=a.filter(x=>(kind?x.kind===kind:1)&&isFinite(x[key])).sort((p,q)=>q[key]-p[key])[0];
+   if(x)add(n,what,x&&x.k,x?x.r.name:'',x?pct(key==='pf'?x.fg:x.g)+' '+(key==='pf'?'fight strength':x.kind):'',x?x.cost:NaN,have)})});
+ const tl=trainList(),cc=cpmUse();[['coin income','pc','cg'],['ore income','po','og'],['fights','pf','fg']].forEach(([what,key,g])=>{const x=tl.filter(x=>isFinite(x[key])).sort((p,q)=>q[key]-p[key])[0];
+  add('Christmas Coins',what,x&&x.k,x?x.t.name:'',x?pct(x[g])+' '+(g==='fg'?'fight strength':what):'',x?x.cost:NaN,NaN)});
+ $('otab').innerHTML=rows.filter(r=>r.k||r.cur===w(3)&&r.what!=='fights').map(r=>`<tr><td class="nm">${esc(r.cur)}</td><td class="sm">${esc(r.what)}</td><td>${r.k?'<b>'+esc(r.name)+'</b>':'<span class="mute">Nothing left that helps</span>'}</td><td class="num">${esc(r.gives)}</td>
+  <td class="num">${r.k?fmt(r.cost,0):''}</td><td class="num">${!r.k?'':isFinite(r.have)?(r.have>=r.cost?'<b>Yes</b>':'No ('+fmt(r.have,0)+')'):r.cur==='Christmas Coins'&&cc>0?'in '+dur(r.cost/cc*60):'–'}</td><td>${r.k?go(r.k):''}</td></tr>`).join('');
+ const B=S.boon,open=B.pick.filter(id=>BD(id)&&B.lv[id]<BD(id).max);
+ $('onote').innerHTML=open.length?`You have boons to choose from: see the <button class="ghost" data-tab="boon">Boons tab</button>.`:'';
+ $('ofight').textContent=fight(L,L).ok?'':'Fight gains need an enemy typed in on the Combat tab.'}
+
 /* ---------- coins tab ---------- */
-function trainList(){const L=allLv(),o0=ore(L,L).perMin,m0=coinMult(L,L),cpm=+S.coin.cfg.cpm||0;
+function trainList(){const L=allLv(),o0=ore(L,L).perMin,m0=coinMult(L,L),cpm=cpmUse(),f0=fight(L,L);
  return TRAIN.map(t=>{const k='coin:'+t.id,l=L[k],mx=l>=t.max,lk=tLocked(t),cost=tPrice(t,l),N={...L,[k]:l+1};
-  const cg=mx||lk?0:coinMult(N,L)/m0-1,og=mx||lk?0:gainOf(ore(N,L).perMin,o0);let tm=0;if(!lk)for(let i=l;i<t.max;i++)tm+=tPrice(t,i);
-  return{t,k,l,mx,lk,cost,cg,og,tm,pc:cg>1e-12?cg/cost*1e4:NaN,po:og>1e-12?og/cost*1e4:NaN,takes:mx||lk?'':cpm>0?dur(cost/cpm*60):'–'}})}
-function renderCoin(){if(!$('tree'))return;const list=trainList(),L=allLv(),cpm=+S.coin.cfg.cpm||0;
+  const cg=mx||lk?0:coinMult(N,L)/m0-1,og=mx||lk?0:gainOf(ore(N,L).perMin,o0);let tm=0;if(!lk)for(let i=l;i<t.max;i++)tm+=tPrice(t,i);const fg=mx||lk?0:fScore(k,L,f0);
+  return{t,k,l,mx,lk,cost,cg,og,tm,fg,pf:fg>1e-12?fg/cost*1e4:NaN,pc:cg>1e-12?cg/cost*1e4:NaN,po:og>1e-12?og/cost*1e4:NaN,takes:mx||lk?'':cpm>0?dur(cost/cpm*60):'–'}})}
+function renderCoin(){if(!$('tree'))return;const list=trainList(),L=allLv(),cpm=cpmUse();
  const card=(title,key,g,what)=>{const b=list.filter(x=>isFinite(x[key])).sort((p,q)=>q[key]-p[key])[0];
-  return`<div class="card${b?' top1':''}"><div class="sm"><b>${title}</b></div>${b?`<div class="big">${esc(b.t.name)}</div><div>${pct(b[g])} ${what} for ${fmt(b.cost,0)}</div><div class="sm">${b.takes&&b.takes!=='–'?'Takes '+esc(b.takes)+' of income':''}${b.t.req?' · needs '+esc(b.t.req):''}</div>`:`<div class="big">Nothing</div><div class="sm">Nothing left here raises ${what} income.</div>`}</div>`};
- $('cbest').innerHTML=card('Best for coin income','pc','cg','coins')+card('Best for ore income','po','og','ore');
+  return`<div class="card${b?' top1':''}"><div class="sm"><b>${title}</b></div>${b?`<div class="big">${esc(b.t.name)}</div><div>${pct(b[g])} ${what} for ${fmt(b.cost,0)}</div><div class="sm">${b.takes&&b.takes!=='–'?'Takes '+esc(b.takes)+' of income':''}${b.t.req?' · needs '+esc(b.t.req):''}</div>`:`<div class="big">Nothing</div><div class="sm">Nothing left here raises ${what}.</div>`}</div>`};
+ $('cbest').innerHTML=card('Best for coin income','pc','cg','coin income')+card('Best for ore income','po','og','ore income')+card('Best for fights','pf','fg','fight strength');
  const x=xOf(L);$('cnote').textContent=`Coin income now: ×${fmt(coinMult(L,L),2)} of base (bonus pot ${fmt(coinPot(L,L)*100,1)}%${x?`, then ×1.20${x>1?' twice':''}`:''}). +% bonuses add into one pot and each ×1.20 multiplies it, which matches the game's coin %.`;
- let all=0;$('tree').innerHTML=list.map(x=>{all+=x.tm;const gains=[x.cg>1e-12?pct(x.cg)+' coins':'',x.og>1e-12?pct(x.og)+' ore':''].filter(Boolean).join(', ');
+ let all=0;$('tree').innerHTML=list.map(x=>{all+=x.tm;const gains=[x.cg>1e-12?pct(x.cg)+' coins':'',x.og>1e-12?pct(x.og)+' ore':'',x.fg>1e-12?pct(x.fg)+' fights':''].filter(Boolean).join(', ');
   return`<tr id="${rowId(x.k)}"${x.lk?' style="opacity:.5"':''}><td class="nm">${esc(x.t.name)} <span class="sm mute">${x.t.eff?esc(x.t.eff):'effect not on the wiki yet'}${x.lk?' · you took '+esc(TD(OTHER[x.t.id]).name):x.t.req?' · needs '+esc(x.t.req):''}</span></td>
   <td>${lvIn(x.k,x.l,x.t.max,x.t.name)}</td><td class="num">${x.mx?'–':x.lk?'locked':fmt(x.cost,0)}</td><td class="num">${x.mx||x.lk?'–':fmt(x.tm,0)}</td>
-  <td class="num">${gains||(x.mx||x.lk?'':'–')}</td><td class="num">${[isFinite(x.pc)?fmt(x.pc*100,2)+'% coins':'',isFinite(x.po)?fmt(x.po*100,2)+'% ore':''].filter(Boolean).join(', ')}</td><td class="num">${esc(x.takes)}</td><td>${buyBtn(x.k,x.mx,x.lk)}</td></tr>`}).join('');
+  <td class="num">${gains||(x.mx||x.lk?'':'–')}</td><td class="num">${[isFinite(x.pc)?fmt(x.pc*100,2)+'% coins':'',isFinite(x.po)?fmt(x.po*100,2)+'% ore':'',isFinite(x.pf)?fmt(x.pf*100,2)+'% fights':''].filter(Boolean).join(', ')}</td><td class="num">${esc(x.takes)}</td><td>${buyBtn(x.k,x.mx,x.lk)}</td></tr>`}).join('');
  $('tsum').textContent=`Coins to max everything you can still buy: ${fmt(all,0)}${cpm>0?` (about ${dur(all/cpm*60)} at ${fmt(cpm,0)} a minute)`:''}.`;
  renderElse('coin','coin')}
 
@@ -531,13 +639,13 @@ function renderElse(tab,what){const el=$('else-'+tab);if(!el)return;const L=allL
   <td class="num">${off?'not owned':l+' / '+max}</td><td class="num">${mx?'maxed':off?'–':g>0?pct(g)+' '+(what==='ore'?'ore':'coins'):'none'}</td><td><button class="ghost" data-go="${k}">Go to it</button></td></tr>`}).join('')}
 
 /* ---------- game stats (overrides) ---------- */
-const ovCalc=(tab,k)=>tab==='snow'?snowCalc(k,levels()):tab==='res'?oreCalc(k,allLv()):coinCalcShown(allLv());
-const ovUse=(tab,k)=>tab==='snow'?snowVal(k,levels()):tab==='res'?oreVal(k,allLv()):coinShown(allLv());
+const ovCalc=(tab,k)=>tab==='combat'?cbCalc(k,allLv()):tab==='snow'?snowCalc(k,levels()):tab==='res'?oreCalc(k,allLv()):coinCalcShown(allLv());
+const ovUse=(tab,k)=>tab==='combat'?cbVal(k,allLv()):tab==='snow'?snowVal(k,levels()):tab==='res'?oreVal(k,allLv()):coinShown(allLv());
 const SETS={snow:[['c','manual','You also catch this % of the spawns auto catch misses']],
  res:[['rc','roll2','When the field is full, does an ore get a second auto mine roll as it is pushed off?',[['yes','Yes (matched a 42-minute sample within 1%)'],['no','No, one roll on spawn only']]],['rc','unl','Ore types unlocked (1–4)'],['rc','manual','You also tap this % of the ores auto mine misses']],
- coin:[['cc','cpm','Christmas Coins per minute (optional, for Takes)']]};
+ coin:[['cc','cpm','Christmas Coins per minute (blank = the Combat tab estimate)']],combat:[]};
 const setObj=g=>g==='b'?S.boon:g==='c'?S.cfg:g==='rc'?S.res.cfg:S.coin.cfg;
-function renderOv(){for(const tab of['snow','res','coin']){if(!$('ov-'+tab))continue;
+function renderOv(){for(const tab of['snow','res','coin','combat']){if(!$('ov-'+tab))continue;
  $('ov-'+tab).innerHTML=OV[tab].map(([k,l])=>{const o=S.ov[tab][k];return`<tr><td>${esc(l)}</td><td class="num">${fmt(ovCalc(tab,k),2)}</td>
   <td><input class="w-c" type="number" step="any" min="0" data-ov="${tab}:${k}" value="${o==null?'':esc(o)}" placeholder="use levels" aria-label="${esc(l)} shown in the game"></td><td class="num"${o!=null?' style="font-weight:700"':''}>${fmt(ovUse(tab,k),2)}</td></tr>`}).join('');
  $('set-'+tab).innerHTML=SETS[tab].map(([g,k,l,o])=>`<label>${esc(l)}${o?`<select data-set="${g}:${k}">${o.map(([v,t])=>`<option value="${v}"${String(setObj(g)[k])===v?' selected':''}>${esc(t)}</option>`).join('')}</select>`:`<input type="number" step="any" min="0" data-set="${g}:${k}" value="${esc(setObj(g)[k]||'')}" placeholder="0">`}</label>`).join('')}
@@ -545,7 +653,8 @@ function renderOv(){for(const tab of['snow','res','coin']){if(!$('ov-'+tab))cont
  $('ovnote-snow').textContent=`Spawn time is 12–20s ÷ (1 + 5% per Spawn rate level), reaching the game's 6–10s cap at level 20: about 450 spawns an hour, 470 with Blizzard. At your levels it's about ${fmt(p.tAvg>0?3600/p.tAvg*p.bonus:0,0)}.`;
  const L=allLv(),B=S.ov.res.T!=null?S.ov.res.T*(1+oreSum('rate',L)/100)+oreSum('time',L):10;
  $('ovnote-res').textContent=`Spawn time = (base − seconds off) ÷ (1 + spawn rate %). The base works out at ${fmt(B,2)}s${S.ov.res.T!=null?' from the spawn time you typed':''}.`;
- $('ovnote-coin').textContent=''}
+ $('ovnote-coin').textContent='';
+ $('ovnote-combat').textContent=Object.keys(S.ov.combat).some(k=>S.ov.combat[k]!=null)?'Stats you typed move with later buys, like the other tabs.':'The starting values here are guesses (100 health, 5 attack, 2s attack time, 1.5× crit damage), so type what your stats screen shows.'}
 
 /* ---------- saving: the page itself is the record ---------- */
 let art=null,timer=null;
@@ -576,6 +685,7 @@ function summary(){const{now,list}=analyse(),c=C(),r=rate(),L=allLv(),o=ore(L,L)
   `COINS: income x${fmt(coinMult(L,L),3)} of base; game coin % ${fmt(coinShown(L),1)} (typed: ${ovs('coin')}); King's Ransom ${L['boon:kr']?'yes':'no'}; coins per minute ${S.coin.cfg.cpm||'unknown'}`,
   '| Training | Level | Next cost | Gain | Per 10,000 |','|---|---|---|---|---|',
   ...trainList().filter(x=>x.l>0||x.cg>1e-12||x.og>1e-12).map(x=>`| ${x.t.name} | ${x.l}/${x.t.max} | ${x.mx?'-':x.lk?'locked':fmt(x.cost,0)} | ${[x.cg>1e-12?pct(x.cg,3)+' coins':'',x.og>1e-12?pct(x.og,3)+' ore':''].filter(Boolean).join(', ')||'-'} | ${[isFinite(x.pc)?fmt(x.pc*100,3)+'% coins':'',isFinite(x.po)?fmt(x.po*100,3)+'% ore':''].filter(Boolean).join(', ')||'-'} |`),
+  '',fightSummary(),
   '','BOONS: '+(BOONS.filter(b=>S.boon.lv[b.id]).map(b=>`${b.name} ${S.boon.lv[b.id]}/${b.max}`).join(', ')||'none'),
   '','Model: snowflake income = caught share x spawn speed x (1 + gold%(G-1) + gold% x rainbow% x G(R-1)); ore income = 60/spawn time x mined share x (1 + golden%(G-1)); coin income = (1 + sum of +% bonuses) x 1.2 per x1.20.',
   '','Backup (paste into Import backup to restore):','```json',backup(),'```');return lines.join('\n')}
@@ -588,7 +698,7 @@ function importBackup(){const raw=$('io').value.trim(),msg=$('iomsg'),m=raw.matc
  const tab=C().tab;S=build(N);S.cfg.tab=tab;redraw();save();msg.textContent='Backup imported.'}
 
 /* ---------- drawing and events ---------- */
-function renderAll(){renderShop();renderResults();renderExt();renderBudget();renderPlan();renderRes();renderHeld();renderCoin();renderBoon();renderOv();tick()}
+function renderAll(){renderShop();renderResults();renderExt();renderBudget();renderPlan();renderRes();renderHeld();renderCoin();renderBoon();renderFight();renderOver();renderOv();tick()}
 function redraw(){shell();renderAll()}
 function go(k){const tab=tabOf(k);C().tab=tab;TABS.forEach(([t])=>$('v-'+t).hidden=t!==tab);document.querySelectorAll('[data-tab]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.tab===tab));
  const row=$(rowId(k));if(row){row.scrollIntoView({block:'center',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});row.classList.remove('flash');void row.offsetWidth;row.classList.add('flash')}save()}
@@ -598,6 +708,7 @@ function edit(t){const d=t.dataset;
  else if(d.ov){const[tab,k]=d.ov.split(':');S.ov[tab][k]=t.value===''||!isFinite(+t.value)?null:+t.value}
  else if(d.set){const[g,k]=d.set.split(':'),o=setObj(g);o[k]=t.tagName==='SELECT'?(k==='kr'?+t.value:t.value):Math.max(0,num(t.value))}
  else if(d.pick){S.boon.pick[+d.pick]=t.value}
+ else if(d.en){const v=t.value;if(d.en==='label')S.fight.label=v.slice(0,60);else S.fight.enemy[d.en]=v===''||!isFinite(+v)?null:Math.max(0,+v)}
  else if(d.held){const[i,j]=d.held.split(':').map(Number);S.res.held[i][j]=Math.max(0,num(t.value))}
  else if(d.c)C()[d.c]=Math.max(0,num(t.value));
  else if(t.id==='eventEnd')C().eventEnd=t.value;
