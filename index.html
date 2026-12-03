@@ -64,7 +64,7 @@ label{display:flex;flex-direction:column;gap:4px;font-size:14px;font-weight:700}
  .stack thead{display:none}.stack tr{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:12px 0;border-bottom:1px solid var(--line)}.stack td{border:0;padding:0}.stack td.nm{grid-column:1/-1;font-weight:700}.w-l,.w-c{width:100%}}
 @media(prefers-reduced-motion:reduce){.bar i{transition:none}.fx{animation:none}}
 </style></head><body>
-<script type="application/json" id="state">{"ups":[{"id":"auto","name":"Auto catch","lvl":12,"cost":567,"hist":[[10,289],[11,405],[12,567]],"base":10,"ratio":1.4,"max":25},{"id":"spawn","name":"Spawn rate","lvl":16,"cost":355,"hist":[[15,284],[16,355]],"base":10,"ratio":1.25,"max":20},{"id":"gold","name":"Golden chance","lvl":5,"cost":538,"hist":[[2,196],[3,274],[4,384],[5,538]],"base":100,"ratio":1.4,"max":15},{"id":"gm","name":"Golden multiplier","lvl":2,"cost":490,"hist":[[1,350],[2,490]],"base":250,"ratio":1.4,"max":10},{"id":"rb","name":"Rainbow chance","lvl":1,"cost":700,"hist":[[0,500],[1,700]],"base":500,"ratio":1.4,"max":10},{"id":"rm","name":"Rainbow multiplier","lvl":0,"cost":1000,"hist":[[0,1000]],"base":1000,"ratio":1.4,"max":15},{"id":"burst","name":"Bonus spawns","lvl":0,"max":1,"cost":2500,"hist":[[0,2500]]}],"cfg":{"burstPer":0.5,"burstCount":10,"burstChain":"chain","coinsNow":109,"coinsAt":1796175928234,"cpmObs":0,"autoBase":0,"autoPer":4,"manual":0,"spawnPer":5,"spawnModel":"rate","obsLo":6.7,"obsHi":11.1,"goldPer":2,"gmBase":5,"gmPer":1,"rbPer":1,"rmBase":5,"rmPer":1,"coinsPerCatch":1,"theme":"christmas","planN":10},"t":1796176072623,"capsSet":1}</script>
+<script type="application/json" id="state">{"ups":[{"id":"auto","name":"Auto catch","lvl":17,"cost":3049,"hist":[[10,289],[11,405],[12,567],[13,794],[15,1556],[16,2178],[17,3049]],"base":10,"ratio":1.4,"max":25},{"id":"spawn","name":"Spawn rate","lvl":20,"cost":0,"hist":[[15,284],[16,355],[17,444],[18,555],[19,694]],"base":10,"ratio":1.25,"max":20},{"id":"gold","name":"Golden chance","lvl":11,"cost":4050,"hist":[[2,196],[3,274],[4,384],[5,538],[8,1476],[9,2066],[10,2893],[11,4050]],"base":100,"ratio":1.4,"max":15},{"id":"gm","name":"Golden multiplier","lvl":8,"cost":3689,"hist":[[1,350],[2,490],[5,1345],[6,1882],[7,2635],[8,3689]],"base":250,"ratio":1.4,"max":10},{"id":"rb","name":"Rainbow chance","lvl":3,"cost":1372,"hist":[[0,500],[1,700],[2,980],[3,1372]],"base":500,"ratio":1.4,"max":10},{"id":"rm","name":"Rainbow multiplier","lvl":0,"cost":1000,"hist":[[0,1000]],"base":1000,"ratio":1.4,"max":15},{"id":"burst","name":"Bonus spawns","lvl":0,"max":1,"cost":2500,"hist":[[0,2500]]}],"cfg":{"burstPer":0.5,"burstCount":10,"burstChain":"chain","coinsNow":555,"coinsAt":1796322307802,"cpmObs":0,"autoBase":0,"autoPer":4,"manual":0,"spawnPer":5,"spawnModel":"rate","obsLo":6,"obsHi":10,"goldPer":2,"gmBase":5,"gmPer":1,"rbPer":1,"rmBase":5,"rmPer":1,"rbMode":"gold","coinsPerCatch":1,"theme":"christmas","planN":80,"eventEnd":"2027-01-01T00:00","words":{"christmas":"snowflakes"}},"t":1796323008296,"capsSet":1}</script>
 <script>{
 const SRC=document.currentScript.textContent, CSS=document.getElementById('css').textContent;
 let S=JSON.parse(document.getElementById('state').textContent);
@@ -79,7 +79,9 @@ function migrate(S){S.cfg={burstPer:0.5,burstCount:10,burstChain:'chain',coinsNo
  /* level caps from the game */
  const CAP={auto:25,spawn:20,gold:15,gm:10,rb:10,rm:15,burst:1};
  if(!S.capsSet){S.ups.forEach(u=>{if(CAP[u.id])u.max=CAP[u.id]});S.capsSet=1}
- if(S.cfg.planN==null)S.cfg.planN=10;S.cfg.spawnModel='rate';return S}
+ if(S.cfg.planN==null)S.cfg.planN=10;
+ /* the event is assumed to end at the end of 31 December */
+ if(S.cfg.eventEnd==null)S.cfg.eventEnd='2027-01-01T00:00';S.cfg.spawnModel='rate';return S}
 migrate(S);
 const maxed=u=>u.max!=null&&+u.lvl>=u.max;
 const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -138,17 +140,18 @@ function shell(){document.getElementById('app')?.remove();const t=th();document.
  <div class="grid" style="margin-bottom:6px">
   <label>${w(3)} you have now<input type="number" min="0" step="any" id="coinsNow" value="${esc(C().coinsNow)}"></label>
   <label>${w(3)} per minute (blank = estimate)<input type="number" min="0" step="any" id="cpmObs" value="${C().cpmObs||''}" placeholder="estimate"></label>
+  <label>Event ends (blank = no end)<input type="datetime-local" id="eventEnd" value="${esc(C().eventEnd||'')}"></label>
  </div>
  <p class="sm mute" id="wallet" style="margin:0 0 12px"></p>
- <table class="stack"><thead><tr><th>Upgrade</th><th>Level</th><th>Next cost</th><th>Now</th><th class="num">Gain</th><th class="num">ETA</th><th></th></tr></thead><tbody id="shop"></tbody></table>
+ <table class="stack"><thead><tr><th>Upgrade</th><th>Level</th><th>Next cost</th><th>Now</th><th class="num">Gain</th><th class="num">Pays back in</th><th class="num">ETA</th><th></th></tr></thead><tbody id="shop"></tbody></table>
  <p class="sm mute">Press <b>Bought</b> after buying: it logs the price to history, raises the level, and highlights the cost box for the new price.</p>
 </div></section>
 <section class="band" style="padding-top:0"><div class="wrap">
  <h2>Buying plan</h2>
  <div class="fx-row" style="margin-bottom:8px"><label class="skin">Plan the next<input type="number" min="1" max="100" step="1" data-c="planN" value="${esc(C().planN)}" style="width:5em"></label><span>buys</span></div>
  <p class="sm mute" id="plansum" style="margin:0 0 10px"></p>
- <div class="scroll"><table class="stack"><thead><tr><th>#</th><th>Buy</th><th>Level</th><th class="num">Cost</th><th class="num">Gain</th><th class="num">Income after</th><th class="num">When</th></tr></thead><tbody id="plan"></tbody></table></div>
- <p class="sm mute">Each step buys whatever gives the most income gain per ${esc(w(1))} at that moment, using the price formulas. Times assume you spend as soon as you can afford the next buy, with income rising after each one.</p>
+ <div class="scroll"><table class="stack"><thead><tr><th>#</th><th>Buy</th><th>Level</th><th class="num">Cost</th><th class="num">Gain</th><th class="num">Income after</th><th class="num">Pays back in</th><th class="num">When</th></tr></thead><tbody id="plan"></tbody></table></div>
+ <p class="sm mute">Each step buys whatever gives the most income gain per ${esc(w(1))} at that moment, using the price formulas. Times assume you spend as soon as you can afford the next buy, with income rising after each one. A buy is left out if it wouldn't earn its cost back before the event ends.</p>
 </div></section>
 <section class="band" style="background:var(--card)"><div class="wrap">
  <h2>Assumptions (change these as you learn the real rules)</h2>
@@ -173,7 +176,7 @@ function renderShop(){$('shop').innerHTML=S.ups.map((u,i)=>`<tr>
  <td class="nm">${esc(u.name)}</td>
  <td><span style="display:flex;align-items:center;gap:6px"><input class="w-l" type="number" min="0" step="1" data-i="${i}" data-k="lvl" value="${esc(u.lvl)}" aria-label="${esc(u.name)} level">${u.max!=null?`<span class="sm mute" style="white-space:nowrap">/ ${esc(u.max)}</span>`:''}</span></td>
  <td><input class="w-c" type="number" min="0" step="any" id="cost-${u.id}" data-i="${i}" data-k="cost" value="${esc(u.cost)}" aria-label="${esc(u.name)} cost"></td>
- <td class="sm mute" id="d-${u.id}"></td><td class="num" id="g-${u.id}"></td><td class="num" id="e-${u.id}"></td>
+ <td class="sm mute" id="d-${u.id}"></td><td class="num" id="g-${u.id}"></td><td class="num" id="p-${u.id}"></td><td class="num" id="e-${u.id}"></td>
  <td><button data-buy="${i}"${maxed(u)?' disabled':''}>${maxed(u)?'Maxed':'Bought'}</button></td></tr>`).join('')}
 
 const cfgDefs=[['autoBase','Auto catch base %'],['autoPer','Auto catch % per level'],['manual','You also catch this % of missed spawns'],
@@ -187,52 +190,67 @@ const cfgDefs=[['autoBase','Auto catch base %'],['autoPer','Auto catch % per lev
 function renderCfg(){$('cfg').innerHTML=cfgDefs.map(([k,l,o])=>`<label>${esc(l.replace('{C}',w(3)))}${o?`<select data-c="${k}">${o.map(([v,t])=>`<option value="${v}"${C()[k]===v?' selected':''}>${esc(t)}</option>`).join('')}</select>`:`<input type="number" step="any" data-c="${k}" value="${esc(C()[k])}">`}</label>`).join('')}
 
 /* ---------- ETA ---------- */
+/* the observed spawn time covers normal spawns only, so Bonus spawns' extra spawns are added on top */
 function rate(){const c=C();if(c.cpmObs>0)return c.cpmObs;const now=parts(levels()),avg=(c.obsLo+c.obsHi)/2;
- return avg>0?60/avg*now.caught*now.E*c.coinsPerCatch:0}
+ return avg>0?60/avg*now.bonus*now.caught*now.E*c.coinsPerCatch:0}
+/* minutes until the event ends (Infinity if no end is set) */
+function left(){const t=Date.parse(C().eventEnd||'');return isFinite(t)?(t-Date.now())/60000:Infinity}
+/* minutes for a buy to earn its cost back, at income r per minute */
+const payback=(cost,gain,r)=>r>0&&gain>0?cost/(r*gain):Infinity;
 function coins(){const c=C();return c.coinsNow+(c.coinsAt?rate()*(Date.now()-c.coinsAt)/60000:0)}
 function dur(s){s=Math.ceil(s);const d=Math.floor(s/86400),h=Math.floor(s%86400/3600),m=Math.floor(s%3600/60),x=s%60;
  return d?`${d}d ${h}h`:h?`${h}h ${m}m`:m?`${m}m ${x}s`:`${x}s`}
 function eta(u){if(maxed(u))return'Owned';const left=+u.cost-coins();if(left<=0)return'Ready now';const r=rate();if(!(r>0))return'Need income';
  const s=left/r*60,at=new Date(Date.now()+s*1000);return`${dur(s)} · ${at.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}${s>86400?' '+at.toLocaleDateString([],{weekday:'short'}):''}`}
 function tick(){const r=rate();
- $('wallet').textContent=r>0?`About ${fmt(coins(),0)} ${w(2)} now, earning ${fmt(r,1)}/min${C().cpmObs>0?'':` (estimated from ${w(2)} per catch)`}.`:`Enter ${w(2)} per minute, or ${w(2)} per normal catch under Assumptions, to see ETAs.`;
+ const T=left();
+ $('wallet').textContent=(r>0?`About ${fmt(coins(),0)} ${w(2)} now, earning ${fmt(r,1)}/min${C().cpmObs>0?'':` (estimated from ${w(2)} per catch)`}.`:`Enter ${w(2)} per minute, or ${w(2)} per normal catch under Assumptions, to see ETAs.`)
+  +(isFinite(T)?(T>0?` The event ends in ${dur(T*60)}.`:' The event has ended.'):'');
  S.ups.forEach(u=>{const e=$('e-'+u.id);if(e)e.textContent=eta(u)});
  document.querySelectorAll('[data-eta]').forEach(el=>{const t=eta(U(el.dataset.eta));el.textContent=t==='Ready now'?'You can afford it now':t==='Need income'?'':'Affordable in '+t})}
 setInterval(tick,1000);
 
 /* ---------- buying plan (greedy: best gain per coin at each step) ---------- */
-function plan(n){let L=levels(),c=coins(),r=rate(),t=0;const ok=r>0,base=parts(L).inc,out=[];
- for(let i=0;i<n;i++){let best=null;const cur=parts(L).inc;
-  for(const u of S.ups){const l=L[u.id],p=priceAt(u,l);if(!(p>0))continue;const g=parts({...L,[u.id]:l+1}).inc/cur-1;if(g>0&&(!best||g/p>best.v))best={u,p,g,v:g/p}}
-  if(!best)break;
+/* a buy is only planned if it earns its cost back before the event ends */
+function plan(n){let L=levels(),c=coins(),r=rate(),t=0;const ok=r>0,base=parts(L).inc,out=[],T=left();out.cut=0;
+ for(let i=0;i<n;i++){let best=null,late=0;const cur=parts(L).inc;
+  for(const u of S.ups){const l=L[u.id],p=priceAt(u,l);if(!(p>0))continue;const g=parts({...L,[u.id]:l+1}).inc/cur-1;if(!(g>0))continue;
+   const at=ok?t+Math.max(0,p-c)/r:0,pb=payback(p,g,r);
+   if(ok&&isFinite(T)&&at+pb>T){late++;continue}
+   if(!best||g/p>best.v)best={u,p,g,v:g/p,pb}}
+  if(!best){out.cut=late;break}
   if(ok){const wait=Math.max(0,best.p-c)/r;t+=wait;c+=r*wait-best.p}
   L={...L,[best.u.id]:L[best.u.id]+1};const after=parts(L).inc;if(ok)r*=after/cur;
   out.push({...best,lvl:L[best.u.id],mult:after/base,t:ok?t:NaN})}
  return out}
 function renderPlan(){const n=Math.max(1,Math.min(100,Math.round(C().planN)||10)),P=plan(n);
  const when=m=>!isFinite(m)?'Need income':m<=0?'Now':`${dur(m*60)} · ${new Date(Date.now()+m*60000).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}${m>1440?' '+new Date(Date.now()+m*60000).toLocaleDateString([],{weekday:'short'}):''}`;
- $('plan').innerHTML=P.map((x,i)=>`<tr><td>${i+1}</td><td class="nm">${esc(x.u.name)}</td><td>${x.lvl-1} → ${x.lvl}</td><td class="num">${fmt(x.p,0)}</td><td class="num">+${fmt(x.g*100,2)}%</td><td class="num">×${fmt(x.mult,3)}</td><td class="num">${when(x.t)}</td></tr>`).join('')||'<tr><td colspan="7" class="mute">Nothing to plan: enter costs or price formulas.</td></tr>';
- const last=P[P.length-1],tot=P.reduce((a,x)=>a+x.p,0);
- $('plansum').textContent=last?`After these ${P.length} buys: income ×${fmt(last.mult,2)} of now, costing ${fmt(tot,0)} ${w(2)} in total${isFinite(last.t)?`, done in about ${dur(last.t*60)}`:''}.`:''}
+ $('plan').innerHTML=P.map((x,i)=>`<tr><td>${i+1}</td><td class="nm">${esc(x.u.name)}</td><td>${x.lvl-1} → ${x.lvl}</td><td class="num">${fmt(x.p,0)}</td><td class="num">+${fmt(x.g*100,2)}%</td><td class="num">×${fmt(x.mult,3)}</td><td class="num">${isFinite(x.pb)?dur(x.pb*60):'–'}</td><td class="num">${when(x.t)}</td></tr>`).join('')||`<tr><td colspan="8" class="mute">${P.cut?`Nothing left pays for itself before the event ends: keep your ${esc(w(2))} for other things.`:'Nothing to plan: enter costs or price formulas.'}</td></tr>`;
+ const last=P[P.length-1],tot=P.reduce((a,x)=>a+x.p,0),end=Date.parse(C().eventEnd||'');
+ $('plansum').textContent=(last?`After these ${P.length} buys: income ×${fmt(last.mult,2)} of now, costing ${fmt(tot,0)} ${w(2)} in total${isFinite(last.t)?`, done in about ${dur(last.t*60)}`:''}.`:'')
+  +(P.cut&&last?` Then stop: the remaining upgrades wouldn't pay for themselves before the event ends (${new Date(end).toLocaleString([],{weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}), so spend the rest on other things.`:'')}
 setInterval(()=>{if($('plan'))renderPlan()},20000);
 
 function renderResults(){const{now,list}=analyse(),c=C();
  const ok=list.filter(x=>isFinite(x.per)).sort((a,b)=>b.per-a.per), max=Math.max(...ok.map(x=>x.per),1e-9);
- const b=ok[0];
- const avg=(c.obsLo+c.obsHi)/2, cpm=rate();
- const pay=x=>cpm>0&&x.gain>0?` · pays back in ~${fmt(x.cost/(cpm*x.gain),1)} min`:'';
- $('best').innerHTML=b?`<div class="sm"><b>Best next buy</b></div><div class="big">${esc(b.u.name)}</div>
+ const avg=(c.obsLo+c.obsHi)/2, cpm=rate(), T=left(), have=coins();
+ /* too late: waiting to afford it plus earning its cost back runs past the event end */
+ list.forEach(x=>{x.pb=payback(x.cost,x.gain,cpm);x.late=!maxed(x.u)&&cpm>0&&isFinite(T)&&Math.max(0,x.cost-have)/cpm+x.pb>T});
+ const b=ok.find(x=>!x.late);
+ const pay=x=>isFinite(x.pb)?` · pays back in ${dur(x.pb*60)}`:'';
+ $('best').innerHTML=!b&&ok.length?`<div class="sm"><b>Best next buy</b></div><div class="big">Nothing</div><div>No upgrade would pay for itself before the event ends. Keep your ${esc(w(2))} for other things.</div>`:b?`<div class="sm"><b>Best next buy</b></div><div class="big">${esc(b.u.name)}</div>
   <div>+${fmt(b.gain*100,2)}% income for ${fmt(b.cost,0)} ${w(2)}</div><div class="sm">${fmt(b.per,3)}% per 1,000 ${w(2)}${pay(b)}</div><div class="sm"><b data-eta="${b.u.id}"></b></div>
-  ${ok[1]?`<div class="sm" style="margin-top:auto">Runner-up: ${esc(ok[1].u.name)}, ${fmt(b.per/Math.max(ok[1].per,1e-9),2)}× less efficient</div>`:''}`:'<div class="big">Enter costs</div>';
- $('rank').innerHTML=[...ok,...list.filter(x=>!isFinite(x.per))].map(x=>`<div class="row"><span>${esc(x.u.name)}</span>
+  ${(()=>{const r2=ok.filter(x=>!x.late)[1];return r2?`<div class="sm" style="margin-top:auto">Runner-up: ${esc(r2.u.name)}, ${fmt(b.per/Math.max(r2.per,1e-9),2)}× less efficient</div>`:''})()}`:'<div class="big">Enter costs</div>';
+ $('rank').innerHTML=[...ok,...list.filter(x=>!isFinite(x.per))].map(x=>`<div class="row"${x.late?' style="opacity:.5"':''}><span>${esc(x.u.name)}${x.late?'<span class="sm"> (too late)</span>':''}</span>
   <div class="bar"><i class="${cls[x.u.id]||''}" style="width:${isFinite(x.per)?Math.max(1,x.per/max*100):0}%"></i></div>
   <span class="num">${isFinite(x.per)?fmt(x.per,3)+'%':maxed(x.u)?'owned':'no cost'}</span></div>`).join('');
  const rm=list.find(x=>x.u.id==='rm'),rb=U('rb');
  $('now').innerHTML=`Average value per spawn right now: ×${fmt(now.E,3)} of a normal catch. `+(rb&&+rb.lvl===0?'Rainbow multiplier scores 0 until you own Rainbow chance, since nothing turns rainbow yet.':'')+(cpm>0?` Estimated income: ${fmt(cpm,1)} ${w(2)}/min.`:'');
- list.forEach(x=>{$('d-'+x.u.id).textContent=desc[x.u.id](now);$('g-'+x.u.id).textContent='+'+fmt(x.gain*100,2)+'%'});
- const nx=parts({...levels(),spawn:levels().spawn+1}), f=now.s/nx.s;
+ list.forEach(x=>{$('d-'+x.u.id).textContent=desc[x.u.id](now);$('g-'+x.u.id).textContent='+'+fmt(x.gain*100,2)+'%';
+  const p=$('p-'+x.u.id);p.textContent=maxed(x.u)?'':isFinite(x.pb)?dur(x.pb*60)+(x.late?' (too late)':''):'–';p.style.color=x.late?'#e5484d':''});
+ const nx=parts({...levels(),spawn:levels().spawn+1}), f=now.s0/nx.s0;
  tick();renderPlan();
- $('spawnnote').textContent=`Spawn rate is confirmed as rate × (1 + 5% per level): the wait now is ${c.obsLo}–${c.obsHi}s (avg ${fmt(avg,2)}s), and the next level makes it about ${fmt(c.obsLo*f,1)}–${fmt(c.obsHi*f,1)}s. Pressing Bought on Spawn rate updates these times for you.`}
+ $('spawnnote').textContent=`Spawn rate works as rate × (1 + 5% per level): the wait now is ${c.obsLo}–${c.obsHi}s (avg ${fmt(avg,2)}s)`+(maxed(U('spawn'))?', and spawn rate is maxed.':`, and the next level makes it about ${fmt(c.obsLo*f,1)}–${fmt(c.obsHi*f,1)}s. Pressing Bought on Spawn rate updates these times for you.`)}
 
 const hasF=u=>u.base>0&&u.ratio>0, formula=(u,l)=>Math.round(u.base*u.ratio**l);
 /* price of buying level l -> l+1: the cost you typed for your current level, else the formula, else a logged price, else the fitted pattern */
@@ -265,7 +283,8 @@ function save(){S.t=Date.now();try{localStorage.setItem('upgcalc',JSON.stringify
 /* ---------- events ---------- */
 shell();renderShop();renderCfg();renderResults();renderHist();
 document.addEventListener('input',e=>{const t=e.target;
- if(t.id==='coinsNow'||t.id==='cpmObs'){const c=C();if(t.id==='coinsNow'){c.coinsNow=+t.value||0;c.coinsAt=Date.now()}else{c.coinsNow=coins();c.coinsAt=Date.now();c.cpmObs=+t.value||0}
+ if(t.id==='eventEnd'){C().eventEnd=t.value;renderResults();save()}
+ else if(t.id==='coinsNow'||t.id==='cpmObs'){const c=C();if(t.id==='coinsNow'){c.coinsNow=+t.value||0;c.coinsAt=Date.now()}else{c.coinsNow=coins();c.coinsAt=Date.now();c.cpmObs=+t.value||0}
   renderResults();save()}
  else if(t.dataset.f){const[i,k]=t.dataset.f.split(':');S.ups[+i][k]=t.value===''?null:+t.value;renderResults();save()}
  else if(t.dataset.k){const u=S.ups[+t.dataset.i];u[t.dataset.k]=t.value===''?0:+t.value;t.classList.remove('need');renderResults();save()}
@@ -279,12 +298,15 @@ function summary(){const{now,list}=analyse(),c=C(),r=rate(),lines=[];
  lines.push(`Upgrade calculator results, ${new Date().toLocaleString()}`,`Theme: ${th().name}, currency: ${w(2)}`,
   `${w(3)} now: ${fmt(coins(),0)}; income: ${r>0?fmt(r,1)+'/min'+(c.cpmObs>0?' (entered)':' (estimated)'):'unknown'}`,
   `Average value per spawn: x${fmt(now.E,4)} of a normal catch; auto catch ${fmt(now.a*100,1)}%; spawn speed x${fmt(now.s,3)}`,
-  `Observed spawn time at current level: ${c.obsLo}-${c.obsHi}s`,'',
-  '| Upgrade | Level | Next cost | Now | Gain next level | % per 1,000 | ETA |','|---|---|---|---|---|---|---|');
- [...list].sort((a,b)=>(isFinite(b.per)?b.per:-1)-(isFinite(a.per)?a.per:-1)).forEach(x=>lines.push(`| ${x.u.name} | ${x.u.lvl}${x.u.max!=null?'/'+x.u.max:''} | ${fmt(x.cost,0)} | ${desc[x.u.id](now)} | +${fmt(x.gain*100,3)}% | ${isFinite(x.per)?fmt(x.per,4)+'%':maxed(x.u)?'owned':'-'} | ${eta(x.u)} |`));
+  `Observed spawn time at current level: ${c.obsLo}-${c.obsHi}s`,
+  `Event ends: ${c.eventEnd?new Date(Date.parse(c.eventEnd)).toLocaleString()+` (${isFinite(left())&&left()>0?dur(left()*60)+' left':'ended'})`:'not set'}`,'',
+  '| Upgrade | Level | Next cost | Now | Gain next level | % per 1,000 | Pays back in | ETA |','|---|---|---|---|---|---|---|---|');
+ [...list].sort((a,b)=>(isFinite(b.per)?b.per:-1)-(isFinite(a.per)?a.per:-1)).forEach(x=>{const pb=payback(x.cost,x.gain,r);lines.push(`| ${x.u.name} | ${x.u.lvl}${x.u.max!=null?'/'+x.u.max:''} | ${fmt(x.cost,0)} | ${desc[x.u.id](now)} | +${fmt(x.gain*100,3)}% | ${isFinite(x.per)?fmt(x.per,4)+'%':maxed(x.u)?'owned':'-'} | ${maxed(x.u)?'-':isFinite(pb)?dur(pb*60):'-'} | ${eta(x.u)} |`)});
  lines.push('','Assumptions: '+cfgDefs.map(([k,l])=>`${l.replace('{C}',w(3))} = ${c[k]}`).join('; '),
   'Model: income = caught share x spawn speed x (1 + gold%(G-1) + gold% x rainbow% x G(R-1)); rainbow rolls only on golden catches.','','Price history (level: cost):');
- lines.splice(lines.indexOf('Price history (level: cost):'),0,`Buying plan (next ${C().planN}):`,...plan(Math.max(1,Math.min(100,Math.round(C().planN)||10))).map((x,i)=>`${i+1}. ${x.u.name} ${x.lvl-1}->${x.lvl}, cost ${fmt(x.p,0)}, +${fmt(x.g*100,2)}%, income x${fmt(x.mult,3)}${isFinite(x.t)?`, in ${dur(x.t*60)}`:''}`),'');
+ const P=plan(Math.max(1,Math.min(100,Math.round(C().planN)||10)));
+ lines.splice(lines.indexOf('Price history (level: cost):'),0,`Buying plan (next ${C().planN}):`,...P.map((x,i)=>`${i+1}. ${x.u.name} ${x.lvl-1}->${x.lvl}, cost ${fmt(x.p,0)}, +${fmt(x.g*100,2)}%, income x${fmt(x.mult,3)}, pays back in ${isFinite(x.pb)?dur(x.pb*60):'-'}${isFinite(x.t)?`, in ${dur(x.t*60)}`:''}`),
+  ...(P.cut?[`Then stop: the other ${P.cut} upgrade(s) wouldn't pay for themselves before the event ends.`]:[]),'');
  S.ups.forEach(u=>{if(hasF(u))lines.push(`- ${u.name} formula: round(${u.base} x ${u.ratio}^level)`)});
  S.ups.forEach(u=>{const F=fit(u.hist);lines.push(`- ${u.name}: ${[...u.hist].sort((a,b)=>a[0]-b[0]).map(p=>p[0]+': '+p[1]).join(', ')||'none'}`+(F?` (fits: x${fmt(F.ratio,4)}/level R2 ${fmt(F.ex.r2,3)}; +${fmt(F.lin.b,2)}/level R2 ${fmt(F.lin.r2,3)})`:''))});
  lines.push('','Backup (paste into Import backup to restore):','```json',backup(),'```');return lines.join('\n')}
