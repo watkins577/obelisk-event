@@ -193,7 +193,7 @@ const THEMES={
  halloween:{name:'Halloween',word:'coins',fx:1,icon:ico('<path d="M12 7c0-2 1-3.5 3-4" stroke="#3f7a2b" stroke-width="2" fill="none" stroke-linecap="round"/><ellipse cx="7.5" cy="14.5" rx="5" ry="7" fill="currentColor"/><ellipse cx="16.5" cy="14.5" rx="5" ry="7" fill="currentColor"/><ellipse cx="12" cy="14.5" rx="5" ry="7.5" fill="currentColor" stroke="var(--bg)" stroke-width="1"/>','0 0 24 24')}};
 
 /* ---------- state ---------- */
-function freshState(){return{v:2,cfg:{tab:'snow',theme:'christmas',words:{christmas:'snowflakes'},eventEnd:'2027-01-01T00:00',planN:10,coinsNow:0,coinsAt:0,cpmObs:0,manual:0,corr:0,hz:24},
+function freshState(){return{v:2,cfg:{tab:'snow',theme:'christmas',words:{christmas:'snowflakes'},eventEnd:'2027-01-01T00:00',planN:10,coinsNow:0,coinsAt:0,cpmObs:0,manual:0,corr:0,hz:24,wave:0},
  snow:{lv:{},ext:{},pets:{}},res:{lv:{},cfg:{roll2:'yes',unl:4,manual:0,gemHave:0,gemRate:0},held:ORES.map(()=>[0,0]),samp:null,meas:null},coin:{lv:{},cfg:{cpm:0,have:0,mobB:0,cyc:0,run:0}},boon:{lv:{},pick:['','',''],goal:'coins'},fight:{enemy:{},label:''},ov:{snow:{},res:{},coin:{},combat:{}},t:0}}
 let S=freshState();
 /* builds a clean state from a save, a backup or an older version of this page (only known fields, all checked) */
@@ -203,7 +203,7 @@ function build(N){N=N&&typeof N==='object'?N:{};const F=freshState(),cl=(v,a,b)=
  F.cfg.theme=nc.theme==='winter'?'christmas':nc.theme in THEMES?nc.theme:'christmas';
  F.cfg.words=Object.fromEntries(Object.entries(obj(nc.words)).filter(([k,v])=>k in THEMES&&typeof v==='string').map(([k,v])=>[k,v.slice(0,40)]));if(!Object.keys(F.cfg.words).length)F.cfg.words={christmas:'snowflakes'};
  if(typeof nc.eventEnd==='string')F.cfg.eventEnd=nc.eventEnd.slice(0,20);
- F.cfg.corr=nc.corr?1:0;F.cfg.hz=[6,24,72,168,0].includes(+nc.hz)?+nc.hz:24;
+ F.cfg.corr=nc.corr?1:0;F.cfg.hz=[6,24,72,168,0].includes(+nc.hz)?+nc.hz:24;F.cfg.wave=Math.max(0,Math.round(num(nc.wave)));
  ['planN','coinsNow','coinsAt','cpmObs','manual'].forEach(k=>{if(nc[k]!=null)F.cfg[k]=Math.max(0,num(nc[k],F.cfg[k]))});
  const ns=obj(N.snow),list=a=>Object.fromEntries((Array.isArray(a)?a:[]).filter(u=>u&&typeof u.id==='string').map(u=>[u.id,u]));
  const oldUps=list(N.ups),oldExt=list(N.ext),sl=obj(ns.lv),se=obj(ns.ext),sp=obj(ns.pets);
@@ -239,7 +239,22 @@ function allLv(){const L={};SNOW.forEach(d=>L['sf:'+d.id]=S.snow.lv[d.id]||0);
 const keyMax=k=>{const[t,id]=k.split(':');return t==='sf'?SD(id).max:t==='snow'?ED(id).max:t==='pet'?(PETS[id]?20:1):t==='res'?RD(id).max:t==='boon'?BD(id).max:TD(id).max};
 const keyName=k=>{const[t,id]=k.split(':');return t==='sf'?SD(id).name:t==='snow'||t==='pet'?ED(id).name:t==='res'?BARS[RD(id).bar].replace(/s$/,'')+': '+RD(id).name:t==='boon'?BD(id).name+' (boon)':TD(id).name};
 const keyEff=k=>{const[t,id]=k.split(':');return t==='snow'||t==='pet'?ED(id).per:t==='res'?RD(id).eff:t==='coin'?TD(id).eff:t==='boon'?BD(id).eff+(BD(id).max>1?' per level':''):''};
-const tLocked=t=>!!OTHER[t.id]&&(S.coin.lv[OTHER[t.id]]||0)>0;
+/* Training tiers (wiki: "Tiers are unlocked at certain waves"): rows of 3, 3, 3, 3, 3 then 4s, in the wiki's order.
+   This fits every tier the wiki names (Miner's Grit 5, the forced choice in row 6, Family Business 8, Bauble Knuckles 9, Corrupted 10 and 11). */
+const TIER_WAVE=[0,0,0,0,6,9,13,15,18,22,26,30],TIER={};TRAIN.forEach((t,i)=>TIER[t.id]=i<15?Math.floor(i/3)+1:Math.floor((i-15)/4)+6);
+const REQ={jugg:[['foot','grit'],10],gt:[['foot','grit'],10],bers:[['blood','weary'],10],exec:[['blood','weary'],10],qstep:[['gba','dows'],5],fam:[['gba','dows'],5],
+ lblade:[['recov','ice'],5],eoc:[['recov','ice'],5],bigger:[['qstep'],5],knuck:[['fam'],5],psap:[['lblade'],5],leech:[['eoc'],5],krampus:[['bigger'],5],twisted:[['knuck'],5],
+ song:[['psap'],5],yule:[['leech'],5],hat:[['krampus'],5],snowy:[['twisted'],5],coat:[['song'],5],hcook:[['yule'],5]};
+/* the deepest wave you've reached: typed, or the Snow King you'd stop at (one past the deepest you beat on average) */
+let waveMemo=['',0];const waveNow=()=>{if(+C().wave>0)return+C().wave;const L=allLv(),key=JSON.stringify(L);if(waveMemo[0]!==key)waveMemo=[key,nextBoss(L)];return waveMemo[1]};
+const waveTyped=()=>+C().wave>0;
+/* why a Training upgrade can't be bought yet ('' = it can) */
+function tWhy(t){const lv=S.coin.lv;if(OTHER[t.id]&&(lv[OTHER[t.id]]||0)>0)return'you took '+TD(OTHER[t.id]).name;
+ const w=TIER_WAVE[TIER[t.id]]||0;if(waveNow()<w)return'tier '+TIER[t.id]+' opens at wave '+w;
+ const r=REQ[t.id];if(r&&!r[0].some(id=>(lv[id]||0)>=r[1]))return'needs '+r[0].map(id=>TD(id).name).join(' or ')+' Lv '+r[1];return''}
+const tLocked=t=>!!tWhy(t);
+/* ore types open by wave: Baubles from the start, Cookies at 6, Gingerbread at 11, Sleigh Bells at 16 */
+const ORE_WAVE=[0,6,11,16];
 
 /* ---------- snowflake model: stats from your levels, or your typed game stats moved by later levels ---------- */
 const SN={auto:[0,4,'auto'],gold:[0,2,'gold'],G:[5,1,'gm'],rb:[0,1,'rb'],R:[5,1,'rm']};
@@ -274,7 +289,7 @@ function oreVal(k,L,L0=allLv()){const o=S.ov.res[k];if(o==null)return oreCalc(k,
 function ore(L,L0=allLv()){const c=S.res.cfg,T=oreVal('T',L,L0),a=clamp01(oreVal('auto',L,L0)/100),g=clamp01(oreVal('gold',L,L0)/100),G=oreVal('G',L,L0);
  const am=c.roll2==='no'?a:1-(1-a)**2,caught=am+(1-am)*clamp01(c.manual/100),E=1+g*(G-1);
  return{T,a,am,g,G,caught,E,tap:oreVal('tap',L,L0),field:oreVal('field',L,L0),perMin:60/T*caught*E}}
-const unl=()=>Math.max(1,Math.min(4,Math.round(+S.res.cfg.unl||1)));
+const unl=()=>ORE_WAVE.filter(w=>waveNow()>=w).length;
 const measured=()=>{const m=S.res.meas;return m&&Array.isArray(m.ph)&&m.per>0&&m.ph.some(v=>v>0)?m:null};
 /* ores an hour of each type: measured (scaled by how much ore income has changed since), else split evenly */
 const oreHour=(o,i)=>{const m=measured();return m?(m.ph[i]||0)*o.perMin/m.per:i<unl()?o.perMin*60/unl():0};
@@ -393,7 +408,7 @@ ${ovSection('res','Game stats',`Type a stat only if the game shows something dif
  <h2>Training tree</h2>
  <p class="sm" style="margin-top:0" id="tsum"></p>
  <div class="scroll"><table class="stack"><thead><tr><th>Upgrade</th><th>Level</th><th class="num">Next cost</th><th class="num">Cost to max</th><th class="num">Gain</th><th class="num">Per 10,000 coins</th><th class="num">Takes</th><th></th></tr></thead><tbody id="tree"></tbody></table></div>
- <p class="sm mute">Prices are from the event wiki and match all its totals. The wiki doesn't say which tier each upgrade sits in (tiers unlock at waves 6, 9, 13, 15, 18 and 22), and doesn't list the effects of the last eight yet. Those eight are the Corrupted tiers (10 and 11): they only show when Corrupted is ticked at the top.</p>
+ <p class="sm mute">Prices are from the event wiki and match all its totals. Tiers open at waves 6, 9, 13, 15, 18 and 22 (tiers 4–9), counted in rows of 3, 3, 3, 3, 3 then 4 in the wiki's order; the "Requires" upgrades lock until you have them. Your deepest wave is estimated from your fight stats unless you type it in below. The wiki doesn't list the effects of the last eight yet. Those eight are the Corrupted tiers (10 and 11): they only show when Corrupted is ticked at the top.</p>
 </div></section>
 ${elseSection('coin','coin')}
 ${ovSection('coin','Game stats',`The game's coin % is your total coin income against base: every +% bonus adds into one total, then Golden Touch and King's Ransom multiply it by 1.20 each. Type it only if the game shows something different from your levels; check your Jingle Bug level first, since it levels up by itself.`)}
@@ -648,7 +663,7 @@ function recList(){const L=allLv(),C0=gainCtx(L),o=ore(L,L),lt=left(),end=isFini
   if(x.cur==='gem')x.ready=0; /* Gem Bars are bought with real money: valued as if bought now, ranked per bar */
   const rem=isFinite(x.ready)?Math.max(0,R-x.ready):0,g=x.g;
   x.extra=dF('sf',g.sg,rem)+Object.keys(BARS).filter(b=>b!=='gem').reduce((a,b)=>a+dF(b,g.og,rem),0)+dF('coin',g.cg,rem);x.V=g.fg+x.extra;x.score=isFinite(x.T)&&x.T>0?x.V/x.T:0});
- const out=c.filter(x=>x.score>0).sort((a,b)=>b.score-a.score);out.missing=Object.keys(RATE).filter(k=>k!=='gem'&&!(RATE[k]>0)&&c.some(x=>x.cur===k));
+ const out=c.filter(x=>x.score>0).sort((a,b)=>b.score-a.score);out.missing=Object.keys(RATE).filter(k=>k!=='gem'&&!(RATE[k]>0)&&c.some(x=>x.cur===k)&&!ORES.some((x,i)=>x[3]===k&&i>=unl()));
  out.gem=c.filter(x=>x.cur==='gem'&&x.V>1e-12&&x.cost>0).map(x=>({...x,per:x.V/x.cost})).sort((a,b)=>b.per-a.per);out.R=R;return out}
 const recGives=g=>[g.sg>1e-12?pct(g.sg)+' '+w(1)+' income':'',gainTxt(g)].filter(Boolean).join(', ');
 function renderRec(){if(!$('orec'))return;const list=recList(),go=k=>`<button class="ghost" data-go="${k}">Go to it</button>`,rd=x=>x.have>=x.cost?'Now':isFinite(x.ready)?'in '+dur(x.ready*3600):'–';
@@ -696,7 +711,7 @@ function renderCoin(){if(!$('tree'))return;const list=trainList(),L=allLv(),cpm=
  $('cbest').innerHTML=card('Best for coin income','pc','cg','coin income')+card('Best for ore income','po','og','ore income')+card('Best for fights','pf','fg','fight strength');
  const x=xOf(L);$('cnote').textContent=`Coin income now: ×${fmt(coinMult(L,L),2)} of base (bonus pot ${fmt(coinPot(L,L)*100,1)}%${x?`, then ×1.20${x>1?' twice':''}`:''}). +% bonuses add into one pot and each ×1.20 multiplies it, which matches the game's coin %.`;
  let all=0;$('tree').innerHTML=list.map(x=>{all+=x.tm;const gains=[x.cg>1e-12?pct(x.cg)+' coins':'',x.og>1e-12?pct(x.og)+' ore':'',x.fg>1e-12?pct(x.fg)+' fights':''].filter(Boolean).join(', ');
-  return`<tr id="${rowId(x.k)}"${x.lk?' style="opacity:.5"':''}><td class="nm">${esc(x.t.name)} <span class="sm mute">${x.t.eff?esc(x.t.eff):'effect not on the wiki yet'}${x.lk?' · you took '+esc(TD(OTHER[x.t.id]).name):x.t.req?' · needs '+esc(x.t.req):''}</span></td>
+  return`<tr id="${rowId(x.k)}"${x.lk?' style="opacity:.5"':''}><td class="nm">${esc(x.t.name)} <span class="sm mute">${x.t.eff?esc(x.t.eff):'effect not on the wiki yet'}${x.lk?' · '+esc(tWhy(x.t)):x.t.req?' · needed '+esc(x.t.req):''}</span></td>
   <td>${lvIn(x.k,x.l,x.t.max,x.t.name)}</td><td class="num">${x.mx?'–':x.lk?'locked':fmt(x.cost,0)}</td><td class="num">${x.mx||x.lk?'–':fmt(x.tm,0)}</td>
   <td class="num">${gains||(x.mx||x.lk?'':'–')}</td><td class="num">${[isFinite(x.pc)?fmt(x.pc*100,2)+'% coins':'',isFinite(x.po)?fmt(x.po*100,2)+'% ore':'',isFinite(x.pf)?fmt(x.pf*100,2)+'% fights':''].filter(Boolean).join(', ')}</td><td class="num">${esc(x.takes)}</td><td>${buyBtn(x.k,x.mx,x.lk)}</td></tr>`}).join('');
  $('tsum').textContent=`Coins to max everything you can still buy: ${fmt(all,0)}${cpm>0?` (about ${dur(all/cpm*60)} at ${fmt(cpm,0)} a minute)`:''}.`;
@@ -737,8 +752,8 @@ function renderElse(tab,what){const el=$('else-'+tab);if(!el)return;const L=allL
 const ovCalc=(tab,k)=>tab==='combat'?cbCalc(k,allLv()):tab==='snow'?snowCalc(k,levels()):tab==='res'?oreCalc(k,allLv()):coinCalcShown(allLv());
 const ovUse=(tab,k)=>tab==='combat'?cbVal(k,allLv()):tab==='snow'?snowVal(k,levels()):tab==='res'?oreVal(k,allLv()):coinShown(allLv());
 const SETS={snow:[['c','manual','You also catch this % of the spawns auto catch misses']],
- res:[['rc','roll2','When the field is full, does an ore get a second auto mine roll as it is pushed off?',[['yes','Yes (matched a 42-minute sample within 1%)'],['no','No, one roll on spawn only']]],['rc','unl','Ore types unlocked (1–4)'],['rc','manual','You also tap this % of the ores auto mine misses']],
- coin:[['cc','cpm','Christmas Coins per minute (blank = estimate, set on the Overview)']],combat:[]};
+ res:[['rc','roll2','When the field is full, does an ore get a second auto mine roll as it is pushed off?',[['yes','Yes (matched a 42-minute sample within 1%)'],['no','No, one roll on spawn only']]],['rc','manual','You also tap this % of the ores auto mine misses']],
+ coin:[['c','wave','Deepest wave you have reached (blank = estimate from your fight stats): opens Training tiers and ore types'],['cc','cpm','Christmas Coins per minute (blank = estimate, set on the Overview)']],combat:[]};
 const setObj=g=>g==='b'?S.boon:g==='c'?S.cfg:g==='rc'?S.res.cfg:S.coin.cfg;
 function renderOv(){for(const tab of['snow','res','coin','combat']){if(!$('ov-'+tab))continue;
  $('ov-'+tab).innerHTML=OV[tab].map(([k,l])=>{const o=S.ov[tab][k];return`<tr><td>${esc(l)}</td><td class="num">${fmt(ovCalc(tab,k),2)}</td>
