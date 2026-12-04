@@ -438,7 +438,7 @@ ${ovSection('coin','Game stats',`The game's coin % is your total coin income aga
  <div class="scroll"><table class="stack"><thead><tr><th>#</th><th>Buy</th><th>Paid in</th><th class="num">Cost</th><th class="num">Gives</th><th class="num">Worth</th><th class="num">Pays for itself</th><th class="num">Income it costs</th><th class="num">Ready</th><th></th></tr></thead><tbody id="olist"></tbody></table></div>
  <p class="sm mute" id="orecnote"></p>
  <h2 style="margin-top:24px">Play it forward</h2>
- <p class="sm mute" style="margin-top:0">A slower, fuller check. It plays the plan out buy by buy: after every buy it works out your deepest wave, coins a minute, bar income, ore types and Training tiers again, so income gets credit for everything it leads to. It tries each of the buys above first, then keeps buying by a simple rule (fight strength per price, with income valued by what it will buy), and compares how deep you end up by the end of the plan. Gem Bars and boons are left out. Takes a few seconds.</p>
+ <p class="sm mute" style="margin-top:0">A slower, fuller check. It plays the plan out buy by buy: after every buy it works out your deepest wave, coins a minute, bar income, ore types and Training tiers again, so income gets credit for everything it leads to. It tries each of the buys above first, then keeps buying by a simple rule (fight strength per price, with income valued by what it will buy), and compares how deep you end up by the end of the plan. Pets level at their expected pace (Jingle Bug by kills, Coal Sprite by ore nodes mined). Gem Bars and boons are left out. Takes a few seconds.</p>
  <p><button data-sim="1">Simulate the plan</button> <span class="sm" id="osimst"></span></p>
  <div id="osim"></div>
  <div class="grid" id="oset" style="margin-top:10px"></div>
@@ -735,13 +735,18 @@ function simStand(){const L=allLv(),bw=bestWave(L),nb=Math.floor(bw/5)*5+5,f=fig
 function simEnd(){const r=coinRun();return{...simStand(),cpm:r.coins/r.mins}}
 /* one run: optionally buy 'first' as soon as it's affordable, then follow the rule until the plan ends */
 function simRun(first,H,maxSteps=3000){const typed=+C().wave||0,W={sf:coins(),coin:+S.coin.cfg.have||0};ORES.forEach((x,i)=>W[x[3]]=+(S.res.held[i]||[])[1]||0);
- S.fight.enemy={};C().wave=Math.max(typed,nextBoss(allLv()));const r0=coinRun(),est0=r0.coins/r0.mins;let Rt=simRates(est0),t=0,steps=0,cur0=simStand().score,area=0;const log=[];
+ S.fight.enemy={};C().wave=Math.max(typed,nextBoss(allLv()));const r0=coinRun(),est0=r0.coins/r0.mins;let Rt=simRates(est0),t=0,steps=0,cur0=simStand().score,area=0;const log=[],pp={},pet0=Object.fromEntries(Object.keys(PETS).map(id=>[id,S.snow.pets[id].owned?petLvl(id):0]));
+ /* pets level at their expected pace: Jingle Bug by kills (14 small mobs and a boss every 5 waves of each run), Coal Sprite by ore nodes mined */
+ const petTick=dt=>{if(!(dt>0))return;const r=coinRun(),L=allLv(),o=ore(L,L),per={jingle:r.mins>0?15*r.n*60/r.mins:0,coal:o.T>0?3600/o.T*o.caught:0};
+  for(const id in PETS){const p=S.snow.pets[id];if(!p.owned)continue;pp[id]=(pp[id]||0)+dt*(per[id]||0);
+   while(p.plvl<20){const need=petOdds(id,p.plvl+1);if(pp[id]<need)break;pp[id]-=need;const B=allLv();p.plvl++;bumpOv(allLv(),B);log.push({t,pet:id,lvl:p.plvl,wave:C().wave})}}};
  const doBuy=k=>{const[tt,id]=k.split(':'),B=allLv();if(tt==='sf')S.snow.lv[id]++;else if(tt==='snow')S.snow.ext[id]++;else if(tt==='pet')S.snow.pets[id]={owned:1,plvl:1};else if(tt==='res')S.res.lv[id]++;else S.coin.lv[id]++;
   bumpOv(allLv(),B);C().wave=Math.max(typed,nextBoss(allLv()))};
- const step=x=>{if(t+x.wait>H)return false;for(const c in W)W[c]+=(Rt[c]||0)*x.wait;area+=cur0*x.wait;t+=x.wait;W[x.cur]-=x.price;doBuy(x.k);Rt=simRates(est0);cur0=simStand().score;log.push({t,k:x.k,cur:x.cur,price:x.price,wave:C().wave});return true};
+ const step=x=>{if(t+x.wait>H)return false;for(const c in W)W[c]+=(Rt[c]||0)*x.wait;area+=cur0*x.wait;t+=x.wait;petTick(x.wait);W[x.cur]-=x.price;doBuy(x.k);Rt=simRates(est0);cur0=simStand().score;log.push({t,k:x.k,cur:x.cur,price:x.price,wave:C().wave});return true};
  let never=false;if(first){const cur=SIM_CUR(first),price=priceOf(first);if(!(price>0))return null;const r=Rt[cur]||0,need=Math.max(0,price-(W[cur]||0));never=!step({k:first,cur,price,wait:need<=0?0:r>0?need/r:Infinity})}
  if(!never)while(steps++<maxSteps){const x=simPick(W,Rt,H-t);if(!x||!step(x))break}
- area+=cur0*Math.max(0,H-t);return{...simEnd(),avg:H>0?area/H:cur0,first,never,log,buys:log.length,capped:steps>maxSteps}}
+ area+=cur0*Math.max(0,H-t);{const dt=Math.max(0,H-t);t=H;petTick(dt)}
+ return{...simEnd(),pet0,pets:Object.fromEntries(Object.keys(PETS).map(id=>[id,S.snow.pets[id].owned?petLvl(id):0])),avg:H>0?area/H:cur0,first,never,log,buys:log.filter(b=>!b.pet).length,capped:steps>maxSteps}}
 let simBusy=false,simRes=null;
 async function runSim(){if(simBusy)return;simBusy=true;const snap=JSON.stringify(S),list=recList(),H=list.R,st=$('osimst'),btn=document.querySelector('[data-sim]');if(btn)btn.disabled=true;
  const firsts=[...new Set([...list.slice(0,8).map(x=>x.k),...(list.later||[]).slice(0,4).map(x=>x.k)])],res=[],t0=performance.now();
@@ -755,8 +760,8 @@ function renderSim(){const el=$('osim');if(!el||!simRes)return;const{res,H,ms,at
  el.innerHTML='<p class="sm">Simulated '+dur(H*3600)+' ahead at '+at.toLocaleTimeString()+' in '+fmt(ms/1000,1)+'s. Change anything and run it again to update.</p>'+
  '<div class="scroll"><table class="stack"><thead><tr><th>#</th><th>Buy first</th><th>Where you end up</th><th class="num">Behind the best at the end</th><th class="num">Average over the plan</th><th class="num">Coins a minute then</th><th class="num">Buys made</th></tr></thead><tbody>'+
  rows.map((r,i)=>'<tr'+(r.first?'':' style="font-weight:600"')+'><td>'+(i+1)+'</td><td class="nm">'+esc(nm(r))+(r.never?' <span class="sm mute">(not affordable in time)</span>':'')+'</td><td class="sm">'+esc(wv(r))+'</td><td class="num">'+(top-r.score<1e-6?'best':fmt((top-r.score)/5*100,0)+'% of a boss')+'</td><td class="num">'+(topA-r.avg<1e-6?'best':(topA-r.avg)/5*100<.05?'≈ best':'−'+fmt((topA-r.avg)/5*100,1)+'% of a boss')+'</td><td class="num">'+fmt(r.cpm,0)+'</td><td class="num">'+r.buys+(r.capped?'+':'')+'</td></tr>').join('')+'</tbody></table></div>'+
- '<details style="margin-top:10px"><summary class="sm">The simulation\u2019s own buying order</summary><div class="scroll"><table class="stack"><thead><tr><th>When</th><th>Buy</th><th>Paid in</th><th class="num">Cost</th><th class="num">Deepest wave then</th></tr></thead><tbody>'+
- own.log.slice(0,60).map(b=>'<tr><td>'+(b.t<1/60?'now':'in '+dur(b.t*3600))+'</td><td class="nm">'+esc(keyName(b.k))+'</td><td class="sm">'+esc(CURN(b.cur))+'</td><td class="num">'+fmt(b.price,0)+'</td><td class="num">'+b.wave+'</td></tr>').join('')+
+ (()=>{const pl=Object.keys(PETS).filter(id=>own.pets[id]>0).map(id=>ED(id).name+' '+(own.pet0[id]||'not owned')+' → '+own.pets[id]);return pl.length?'<p class="sm">Pets by the end, levelling at their expected pace: '+esc(pl.join(', '))+'.</p>':''})()+'<details style="margin-top:10px"><summary class="sm">The simulation\u2019s own buying order (and pet level-ups)</summary><div class="scroll"><table class="stack"><thead><tr><th>When</th><th>Buy</th><th>Paid in</th><th class="num">Cost</th><th class="num">Deepest wave then</th></tr></thead><tbody>'+
+ own.log.slice(0,60).map(b=>'<tr><td>'+(b.t<1/60?'now':'in '+dur(b.t*3600))+'</td><td class="nm">'+(b.pet?esc(ED(b.pet).name)+' levels up to '+b.lvl:esc(keyName(b.k)))+'</td><td class="sm">'+(b.pet?'pet':esc(CURN(b.cur)))+'</td><td class="num">'+(b.pet?'–':fmt(b.price,0))+'</td><td class="num">'+b.wave+'</td></tr>').join('')+
  (own.log.length>60?'<tr><td colspan="5" class="sm mute">…and '+(own.log.length-60)+' more</td></tr>':'')+'</tbody></table></div></details>'}
 function renderOver(){if(!$('otab'))return;renderRec();const rows=[],L=allLv(),TN=Object.fromEntries(TABS),go=k=>`<button class="ghost" data-go="${k}">Go to it</button>`;
  const add=(cur,what,k,name,gives,cost,have)=>rows.push({cur,what,k,name,gives,cost,have});
