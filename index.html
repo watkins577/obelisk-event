@@ -762,7 +762,7 @@ function save(){S.t=Date.now();try{localStorage.setItem('upgcalc',JSON.stringify
 
 /* ---------- export / import ---------- */
 const backup=()=>JSON.stringify({app:'upgrade-gains',...S,cfg:{...S.cfg,coinsNow:Math.round(coins()),coinsAt:Date.now()}},null,1);
-function summary(){const{now,list}=analyse(),c=C(),r=rate(),L=allLv(),o=ore(L,L),lines=[],P=plan(Math.max(1,Math.min(100,Math.round(c.planN)||10)));
+function summary(){const fgT=x=>x.fg>1e-12?pct(x.fg,3)+' fight':'',J=a=>a.filter(Boolean).join(', ')||'-',F0=fight(allLv(),allLv()),{now,list}=analyse(),c=C(),r=rate(),L=allLv(),o=ore(L,L),lines=[],P=plan(Math.max(1,Math.min(100,Math.round(c.planN)||10)));
  const ovs=tab=>OV[tab].filter(([k])=>S.ov[tab][k]!=null).map(([k,l])=>`${l} ${S.ov[tab][k]} (levels give ${fmt(ovCalc(tab,k),2)})`).join('; ')||'none';
  lines.push(`Upgrade calculator results, ${new Date().toLocaleString()}`,
   `Event ends: ${c.eventEnd?new Date(Date.parse(c.eventEnd)).toLocaleString()+` (${isFinite(left())&&left()>0?dur(left()*60)+' left':'ended'})`:'not set'}`,'',
@@ -772,14 +772,15 @@ function summary(){const{now,list}=analyse(),c=C(),r=rate(),L=allLv(),o=ore(L,L)
   ...[...list].sort((a,b)=>(isFinite(b.per)?b.per:-1)-(isFinite(a.per)?a.per:-1)).map(x=>{const pb=payback(x.cost,x.gain,r);return`| ${x.d.name} | ${levels()[x.d.id]}/${x.d.max} | ${x.mx?'-':fmt(x.cost,0)} | ${desc[x.d.id](now)} | ${x.mx?'maxed':pct(x.gain,3)} | ${isFinite(x.per)?perTxt(x.per,4):'-'} | ${x.mx?'-':isFinite(pb)?dur(pb*60):'-'} |`}),
   `Buying plan (next ${c.planN}):`,...P.map((x,i)=>`${i+1}. ${x.d.name} ${x.lvl-1}->${x.lvl}, cost ${fmt(x.p,0)}, ${pct(x.g)}, pays back in ${isFinite(x.pb)?dur(x.pb*60):'-'}${isFinite(x.t)?`, in ${dur(x.t*60)}`:''}`),
   ...(P.cut?[`Then stop: the other ${P.cut} upgrade(s) wouldn't pay for themselves before the event ends.`]:[]),
-  'Other snowflake buys: '+EXT.map(e=>e.pet?`${e.name} ${S.snow.pets[e.id].owned?'owned'+(PETS[e.id]?' level '+petLvl(e.id):''):'not owned'}`:`${e.name} ${S.snow.ext[e.id]||0}/${e.max}`).join(', '),'',
+  'Other snowflake buys: '+EXT.map(e=>e.pet?`${e.name} ${S.snow.pets[e.id].owned?'owned'+(PETS[e.id]?' level '+petLvl(e.id):''):'not owned'}`:`${e.name} ${S.snow.ext[e.id]||0}/${e.max}${(g=>g>1e-12&&(S.snow.ext[e.id]||0)<e.max?' (next level '+pct(g,3)+' fight)':'')(fScore('snow:'+e.id,allLv(),F0))}`).join(', '),
+  'fight = gain in fight strength against the next Snow King (or kill speed once you cannot lose); the Combat tab explains it.','',
   `RESOURCES: ${fmt(ORES.reduce((a,x,i)=>a+oreHour(o,i),0),0)} ores an hour (${measured()?'measured':'estimated'}; stats give ${fmt(o.perMin*60,0)}); `+ORES.map((x,i)=>`${x[0]} ${fmt(oreHour(o,i),0)} (${fmt(oreHour(o,i)/x[2],1)} bars)`).join(', '),
   `Spawn ${fmt(o.T,2)}s, auto mine ${fmt(o.a*100,1)}% a roll (${S.res.cfg.roll2==='no'?'one roll':'two rolls'}, ${fmt(o.am*100,1)}% mined), golden ${fmt(o.g*100,1)}% x${o.G}; typed game stats: ${ovs('res')}`,
   '| Bar upgrade | Paid in | Level | Next cost | Gain | Per 100 bars |','|---|---|---|---|---|---|',
-  ...refList().map(x=>`| ${x.r.name} | ${BARS[x.r.bar]} | ${x.l}/${x.r.max} | ${x.mx?'-':fmt(x.cost,0)} | ${x.kind?pct(x.g,3)+' '+x.kind:'-'} | ${isFinite(x.per)?fmt(x.per*100,3)+'%':'-'} |`),'',
+  ...refList().map(x=>`| ${x.r.name} | ${BARS[x.r.bar]} | ${x.l}/${x.r.max} | ${x.mx?'-':fmt(x.cost,0)} | ${J([x.kind?pct(x.g,3)+' '+x.kind:'',fgT(x)])} | ${J([isFinite(x.per)?fmt(x.per*100,3)+'% '+x.kind:'',isFinite(x.pf)?fmt(x.pf*100,3)+'% fight':''])} |`),'',
   `COINS: income x${fmt(coinMult(L,L),3)} of base; game coin % ${fmt(coinShown(L),1)} (typed: ${ovs('coin')}); King's Ransom ${L['boon:kr']?'yes':'no'}; coins per minute ${+S.coin.cfg.cpm>0?S.coin.cfg.cpm+' (typed)':'about '+fmt(cpmUse(),0)+' (estimated from a run)'}`,
   '| Training | Level | Next cost | Gain | Per 10,000 |','|---|---|---|---|---|',
-  ...trainList().filter(x=>x.l>0||x.cg>1e-12||x.og>1e-12).map(x=>`| ${x.t.name} | ${x.l}/${x.t.max} | ${x.mx?'-':x.lk?'locked':fmt(x.cost,0)} | ${[x.cg>1e-12?pct(x.cg,3)+' coins':'',x.og>1e-12?pct(x.og,3)+' ore':''].filter(Boolean).join(', ')||'-'} | ${[isFinite(x.pc)?fmt(x.pc*100,3)+'% coins':'',isFinite(x.po)?fmt(x.po*100,3)+'% ore':''].filter(Boolean).join(', ')||'-'} |`),
+  ...trainList().filter(x=>x.l>0||x.cg>1e-12||x.og>1e-12||x.fg>1e-12).map(x=>`| ${x.t.name} | ${x.l}/${x.t.max} | ${x.mx?'-':x.lk?'locked':fmt(x.cost,0)} | ${J([x.cg>1e-12?pct(x.cg,3)+' coins':'',x.og>1e-12?pct(x.og,3)+' ore':'',fgT(x)])} | ${J([isFinite(x.pc)?fmt(x.pc*100,3)+'% coins':'',isFinite(x.po)?fmt(x.po*100,3)+'% ore':'',isFinite(x.pf)?fmt(x.pf*100,3)+'% fight':''])} |`),
   '',fightSummary(),
   '','BOONS: '+(BOONS.filter(b=>S.boon.lv[b.id]).map(b=>`${b.name} ${S.boon.lv[b.id]}/${b.max}`).join(', ')||'none'),
   '','Model: snowflake income = caught share x spawn speed x (1 + gold%(G-1) + gold% x rainbow% x G(R-1)); ore income = 60/spawn time x mined share x (1 + golden%(G-1)); coin income = (1 + sum of +% bonuses) x 1.2 per x1.20.',
