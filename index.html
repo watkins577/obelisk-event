@@ -194,7 +194,7 @@ const THEMES={
 
 /* ---------- state ---------- */
 function freshState(){return{v:2,cfg:{tab:'snow',theme:'christmas',words:{christmas:'snowflakes'},eventEnd:'2027-01-01T00:00',planN:10,coinsNow:0,coinsAt:0,cpmObs:0,manual:0,corr:0,hz:24},
- snow:{lv:{},ext:{},pets:{}},res:{lv:{},cfg:{roll2:'yes',unl:4,manual:0,gemHave:0,gemRate:0},held:ORES.map(()=>[0,0]),samp:null,meas:null},coin:{lv:{},cfg:{cpm:0,have:0,mob:0,cyc:0}},boon:{lv:{},pick:['','',''],goal:'coins'},fight:{enemy:{},label:''},ov:{snow:{},res:{},coin:{},combat:{}},t:0}}
+ snow:{lv:{},ext:{},pets:{}},res:{lv:{},cfg:{roll2:'yes',unl:4,manual:0,gemHave:0,gemRate:0},held:ORES.map(()=>[0,0]),samp:null,meas:null},coin:{lv:{},cfg:{cpm:0,have:0,mob:0,cyc:0,run:0}},boon:{lv:{},pick:['','',''],goal:'coins'},fight:{enemy:{},label:''},ov:{snow:{},res:{},coin:{},combat:{}},t:0}}
 let S=freshState();
 /* builds a clean state from a save, a backup or an older version of this page (only known fields, all checked) */
 function build(N){N=N&&typeof N==='object'?N:{};const F=freshState(),cl=(v,a,b)=>Math.max(a,Math.min(b,Math.round(num(v)))),obj=v=>v&&typeof v==='object'&&!Array.isArray(v)?v:{};
@@ -214,7 +214,7 @@ function build(N){N=N&&typeof N==='object'?N:{};const F=freshState(),cl=(v,a,b)=
  REF.forEach(r=>F.res.lv[r.id]=cl(rl[r.id]??ob[OLDBAR[r.id]],0,r.max));
  const cv=obj(obj(N.coin).lv);TRAIN.forEach(t=>F.coin.lv[t.id]=cl(cv[t.id]??oldRes[t.id],0,t.max));
  const rc=obj(nr.cfg);F.res.cfg={roll2:rc.roll2==='no'?'no':'yes',unl:cl(rc.unl??4,1,4),manual:Math.max(0,Math.min(100,num(rc.manual))),gemHave:Math.max(0,num(rc.gemHave)),gemRate:Math.max(0,num(rc.gemRate))};
- const cc=obj(obj(N.coin).cfg);F.coin.cfg=Object.fromEntries(['cpm','have','mob','cyc'].map(k=>[k,Math.max(0,num(cc[k]))]));
+ const cc=obj(obj(N.coin).cfg);F.coin.cfg=Object.fromEntries(['cpm','have','mob','cyc','run'].map(k=>[k,Math.max(0,num(cc[k]))]));
  const nb=obj(N.boon),bl=obj(nb.lv),pk=Array.isArray(nb.pick)?nb.pick:[];BOONS.forEach(b=>F.boon.lv[b.id]=cl(bl[b.id]??(b.id==='kr'&&+cc.kr?1:0),0,b.max));
  F.boon.pick=[0,1,2].map(i=>BD(pk[i])?pk[i]:'');F.boon.goal=['ore','fights'].includes(nb.goal)?nb.goal:'coins';
  if(Array.isArray(nr.held))F.res.held=ORES.map((o,i)=>{const x=Array.isArray(nr.held[i])?nr.held[i]:[];return[Math.max(0,num(x[0])),Math.max(0,num(x[1]))]});
@@ -590,8 +590,11 @@ function fight(L,L0=allLv(),ef){const def=!ef&&!enemySet(),dw=def?nextBoss(L0):0
 /* fight strength = how long you last ÷ how long a kill takes; once you can't lose, faster kills are what count */
 function fScore(k,L,f0){if(!f0.ok)return 0;const f1=fight({...L,[k]:(L[k]||0)+1},L);
  if(f0.ttd===Infinity||f1.ttd===Infinity&&f0.ttk===Infinity)return gainOf(1/f1.ttk,1/f0.ttk);if(f1.str===Infinity)return BIG;return gainOf(f1.str,f0.str)}
-/* Christmas Coins a minute: typed, or about 14 small mobs (~32 coins each) plus the boss at your deepest boss wave, every ~30s */
-const cpmUse=()=>{const c=S.coin.cfg;if(+c.cpm>0)return+c.cpm;const bw=Math.max(5,Math.floor(bestWave(allLv())/5)*5);return(14*(+c.mob||32)+BOSS(bw).coins)*60/(+c.cyc||30)};
+/* Christmas Coins a minute: typed, or a full run from wave 1 to your deepest boss: 14 small mobs (~32 coins each) and a boss every 5 waves,
+   divided by how long the run takes (typed, or ~30s from boss to boss) */
+function coinRun(){const c=S.coin.cfg,n=Math.max(1,Math.floor(bestWave(allLv())/5));let coins=14*(+c.mob||32)*n;for(let i=1;i<=n;i++)coins+=BOSS(5*i).coins;
+ return{n,coins,mins:+c.run>0?+c.run:n*(+c.cyc||30)/60}}
+const cpmUse=()=>{const c=S.coin.cfg;if(+c.cpm>0)return+c.cpm;const r=coinRun();return r.coins/r.mins};
 const CUR={sf:()=>w(2),snow:()=>w(2),res:k=>BARS[RD(k.split(':')[1]).bar],coin:()=>'Christmas Coins'};
 function cbKeys(){return[...new Set(CB_FX.map(f=>f[0]))]}
 function fightRows(){const L=allLv(),f0=fight(L,L);fightRows.w0=null;return cbKeys().filter(k=>!(k.startsWith('coin:')&&tLocked(TD(k.slice(5))))).map(k=>{const t=k.split(':')[0],l=L[k]||0,max=keyMax(k),mx=l>=max,off=t==='pet'&&!l;
@@ -657,8 +660,8 @@ function renderRec(){if(!$('orec'))return;const list=recList(),go=k=>`<button cl
   <td class="num"><b>${pct(x.V)}</b></td><td class="num">${dur(x.T*3600)}</td><td class="num">${rd(x)}</td><td>${go(x.k)}</td></tr>`).join('');
  $('ogem').innerHTML=list.gem.map((x,i)=>`<tr><td>${i+1}</td><td class="nm">${esc(RD(x.k.slice(4)).name)}</td><td class="num">${fmt(x.cost,0)}</td><td class="num sm">${esc(recGives(x.g)||'–')}</td><td class="num"><b>${pct(x.V)}</b></td><td class="num">${pct(x.per*10)}</td><td>${go(x.k)}</td></tr>`).join('')||'<tr><td colspan="7" class="mute">Nothing left to buy with Gem Bars that the calculator can value.</td></tr>';
  const cp=cpmUse();
- $('orecnote').textContent=`${list.missing.length?'Left out, with no income rate to measure against: '+list.missing.map(CURN).join(', ')+'. ':''}Christmas Coins: ${+S.coin.cfg.cpm>0?fmt(cp,0)+' a minute (typed)':`about ${fmt(cp,0)} a minute, estimated from 14 small mobs and the wave ${Math.max(5,Math.floor(bestWave(allLv())/5)*5)} boss every ${+S.coin.cfg.cyc||30}s`}. Planning over ${dur(list.R*3600)}.`;
- $('oset').innerHTML=`<label>Plan over<select data-set="c:hz">${[[6,'The next 6 hours'],[24,'The next day'],[72,'The next 3 days'],[168,'The next week'],[0,'Until the event ends']].map(([v,t])=>`<option value="${v}"${+C().hz===v?' selected':''}>${t}</option>`).join('')}</select></label>`+[['cc','have','Christmas Coins you have'],['cc','mob','Coins per small mob (about 32)'],['cc','cyc','Seconds from boss to boss (about 30)'],['cc','cpm','Christmas Coins per minute (blank = estimate)']]
+ $('orecnote').textContent=`${list.missing.length?'Left out, with no income rate to measure against: '+list.missing.map(CURN).join(', ')+'. ':''}Christmas Coins: ${+S.coin.cfg.cpm>0?fmt(cp,0)+' a minute (typed)':(r=>`about ${fmt(cp,0)} a minute: a run to wave ${r.n*5} gives about ${fmt(r.coins,0)} (14 small mobs and a boss every 5 waves) and takes ${dur(r.mins*60)}`)(coinRun())}. Planning over ${dur(list.R*3600)}.`;
+ $('oset').innerHTML=`<label>Plan over<select data-set="c:hz">${[[6,'The next 6 hours'],[24,'The next day'],[72,'The next 3 days'],[168,'The next week'],[0,'Until the event ends']].map(([v,t])=>`<option value="${v}"${+C().hz===v?' selected':''}>${t}</option>`).join('')}</select></label>`+[['cc','have','Christmas Coins you have'],['cc','mob','Coins per small mob (about 32)'],['cc','cyc','Seconds from boss to boss (about 30)'],['cc','run','Minutes for a full run (blank = from the line before)'],['cc','cpm','Christmas Coins per minute (blank = estimate)']]
   .map(([g,k,l])=>`<label>${esc(l)}<input type="number" min="0" step="any" data-set="${g}:${k}" value="${esc(setObj(g)[k]||'')}" placeholder="${k==='mob'?32:k==='cyc'?30:0}"></label>`).join('')}
 
 /* ---------- overview: the best buy for each currency ---------- */
