@@ -358,7 +358,7 @@ function shell(){$('app')?.remove();const t=th();document.documentElement.datase
  <h2>Other upgrades and pets</h2>
  <p class="mute sm" style="margin-top:0">These cost ${esc(w(2))} but don't raise your ${esc(w(1))} income, so they're not in the ranking or the plan above.</p>
  <div class="best" style="margin-bottom:14px;padding:18px" id="budget"></div>
- <table class="stack"><thead><tr><th>Upgrade</th><th>Level</th><th class="num">Next cost</th><th>Effect</th><th class="num">Fights</th><th class="num">Cost to max</th><th class="num">ETA</th><th></th></tr></thead><tbody id="ext"></tbody></table>
+ <table class="stack"><thead><tr><th>Upgrade</th><th>Level</th><th class="num">Next cost</th><th>Effect</th><th class="num">Next level gives</th><th class="num">Cost to max</th><th class="num">ETA</th><th></th></tr></thead><tbody id="ext"></tbody></table>
  <p class="sm mute">Pets level up by themselves: Jingle Bug on monster kills, Coal Sprite on ore nodes mined. The odds are from the event wiki (each level is 1.3× rarer than the one before).</p>
 </div></section>
 ${ovSection('snow','Game stats',`Type a stat only if the game shows something different from what your levels give; leave it blank to use the worked-out value. A typed stat moves with later buys.`)}
@@ -474,13 +474,13 @@ function extToMax(e){if(extDone(e))return 0;if(e.pet)return e.cost;let s=0;for(l
 const petOdds=(id,L)=>Math.round(PETS[id].base*1.3**(L-2));
 function petInfo(id){const P=PETS[id],L=petLvl(id);if(L>=20)return'Level 20: maxed';let t=0;for(let l=L+1;l<=20;l++)t+=petOdds(id,l);
  return`Next level: 1 in ${fmt(petOdds(id,L+1),0)} per ${P.by}. To level 20: about ${fmt(t,0)} ${P.bys} on average`}
-function renderExt(){const L=allLv(),f0=fight(L,L),w0=bestWave(L);$('ext').innerHTML=EXT.map(e=>{const k=(e.pet?'pet:':'snow:')+e.id;
+function renderExt(){const L=allLv(),C0=gainCtx(L);$('ext').innerHTML=EXT.map(e=>{const k=(e.pet?'pet:':'snow:')+e.id;
  if(e.pet){const own=S.snow.pets[e.id].owned,P=PETS[e.id];return`<tr id="${rowId(k)}"><td class="nm">${esc(e.name)} <span class="sm mute">${esc(e.tag||'pet')}</span></td>
   <td>${own&&P?lvIn(k,petLvl(e.id),20,e.name,1):own?'Owned':'Not owned'}</td><td class="num">${own?'–':fmt(e.cost,0)}</td>
-  <td class="sm mute">${esc(e.per)}${own&&P?`<br><b>Now: +${fmt(P.eff*petLvl(e.id),1)}${esc(P.unit)}</b><br>${esc(petInfo(e.id))}`:''}</td><td class="num"></td><td class="num">${own?'–':fmt(e.cost,0)}</td><td class="num" id="xe-${e.id}"></td>
+  <td class="sm mute">${esc(e.per)}${own&&P?`<br><b>Now: +${fmt(P.eff*petLvl(e.id),1)}${esc(P.unit)}</b><br>${esc(petInfo(e.id))}`:''}</td><td class="num">${!P?'–':own&&petLvl(e.id)>=20?'':esc(gainTxt(keyGain(k,C0))||'–')+(own?'<br><span class="sm mute">when it levels up</span>':'')}</td><td class="num">${own?'–':fmt(e.cost,0)}</td><td class="num" id="xe-${e.id}"></td>
   <td>${own?`<button class="ghost" data-unown="${e.id}">Not owned</button>`:buyBtn(k,false)}</td></tr>`}
  const l=S.snow.ext[e.id]||0,mx=l>=e.max;return`<tr id="${rowId(k)}"><td class="nm">${esc(e.name)}</td><td>${lvIn(k,l,e.max,e.name)}</td><td class="num">${mx?'–':fmt(extPrice(e,l),0)}</td>
-  <td class="sm mute">${esc(e.per)} per level</td><td class="num">${mx?'':esc(gainTxt({fg:fScore(k,L,f0),wv:bestWave({...L,[k]:l+1})-w0}).replace(' fight strength','')||'–')}</td><td class="num">${mx?'–':fmt(extToMax(e),0)}</td><td class="num" id="xe-${e.id}"></td><td>${buyBtn(k,mx)}</td></tr>`}).join('')}
+  <td class="sm mute">${esc(e.per)} per level</td><td class="num">${mx?'':esc(gainTxt(keyGain(k,C0))||'–')}</td><td class="num">${mx?'–':fmt(extToMax(e),0)}</td><td class="num" id="xe-${e.id}"></td><td>${buyBtn(k,mx)}</td></tr>`}).join('')}
 function renderBudget(){const r=rate(),T=left(),P=plan(100),have=coins();
  const next=EXT.reduce((a,e)=>a+(extDone(e)?0:e.pet?e.cost:extPrice(e,S.snow.ext[e.id]||0)),0),need=EXT.reduce((a,e)=>a+extToMax(e),0);
  if(!(r>0)||!isFinite(T)){$('budget').innerHTML=`<div>Set your income and the event end above to see how many ${esc(w(2))} you'll have for these.</div>`;return}
@@ -611,6 +611,8 @@ function renderOver(){if(!$('otab'))return;const rows=[],L=allLv(),TN=Object.fro
  const{list}=analyse(),cpm=rate(),T=left(),ok=list.filter(x=>isFinite(x.per)&&!(cpm>0&&isFinite(T)&&Math.max(0,x.cost-coins())/cpm+payback(x.cost,x.gain,cpm)>T)).sort((a,b)=>b.per-a.per)[0];
  add(w(3),w(1)+' income',ok&&'sf:'+ok.d.id,ok?ok.d.name:'',ok?pct(ok.gain)+' income':'',ok?ok.cost:NaN,coins());
  const fr=fightRows().filter(x=>x.g>1e-12&&isFinite(x.cost)&&x.cost>0),fb=pred=>fr.filter(pred).sort((a,b)=>b.g/b.cost-a.g/a.cost)[0];
+ {const C0=gainCtx(L),c=EXT.filter(e=>!extDone(e)).map(e=>{const k=(e.pet?'pet:':'snow:')+e.id,cost=e.pet?e.cost:extPrice(e,S.snow.ext[e.id]||0);return{k,cost,g:keyGain(k,C0)}});
+  [['coin income','cg','coins'],['ore income','og','ore']].forEach(([what,key,unit])=>{const x=c.filter(x=>x.g[key]>1e-12&&x.cost>0).sort((p,q)=>q.g[key]/q.cost-p.g[key]/p.cost)[0];if(x)add(w(3),what,x.k,keyName(x.k),pct(x.g[key])+' '+unit,x.cost,coins())})}
  const sfb=fb(x=>x.t==='snow');add(w(3),'fights',sfb&&sfb.k,sfb?keyName(sfb.k):'',sfb?pct(sfb.g)+' fight strength':'',sfb?sfb.cost:NaN,coins());
  const rl=refList();Object.entries(BARS).forEach(([b,n])=>{const a=rl.filter(x=>x.r.bar===b),i=ORES.findIndex(o=>o[3]===b),have=i<0?NaN:+(S.res.held[i]||[])[1]||0;
   [['ore income','ore','per'],['coin income','coins','per'],['fights',null,'pf']].forEach(([what,kind,key])=>{const x=a.filter(x=>(kind?x.kind===kind:1)&&isFinite(x[key])).sort((p,q)=>q[key]-p[key])[0];
@@ -642,9 +644,12 @@ function renderCoin(){if(!$('tree'))return;const list=trainList(),L=allLv(),cpm=
 
 /* ---------- boons tab ---------- */
 /* what one more level of a boon gives: coin and ore income, fight strength and boss waves */
-function boonGain(id,C0){const L=C0.L,k='boon:'+id,N={...L,[k]:L[k]+1};return{cg:coinMult(N,L)/C0.m0-1,og:gainOf(ore(N,L).perMin,C0.o0),fg:fScore(k,L,C0.f0),wv:bestWave(N)-C0.w0}}
+/* what one more level of anything gives (for a pet you don't own, buying it): coin and ore income, fight strength and boss waves */
+const gainCtx=L=>({L,o0:ore(L,L).perMin,m0:coinMult(L,L),f0:fight(L,L),w0:bestWave(L)});
+function keyGain(k,C0){const L=C0.L,N={...L,[k]:(L[k]||0)+1};return{cg:coinMult(N,L)/C0.m0-1,og:gainOf(ore(N,L).perMin,C0.o0),fg:fScore(k,L,C0.f0),wv:bestWave(N)-C0.w0}}
+const boonGain=(id,C0)=>keyGain('boon:'+id,C0);
 const gainTxt=g=>[g.cg>1e-12?pct(g.cg)+' coins':'',g.og>1e-12?pct(g.og)+' ore':'',g.fg>1e-12?pct(g.fg)+' fight strength'+(g.wv>0?` (+${g.wv} boss waves)`:''):''].filter(Boolean).join(', ');
-function renderBoon(){if(!$('blist'))return;const L=allLv(),C0={L,o0:ore(L,L).perMin,m0:coinMult(L,L),f0:fight(L,L),w0:bestWave(L)},B=S.boon,goal=B.goal,lv=id=>L['boon:'+id],G={};
+function renderBoon(){if(!$('blist'))return;const L=allLv(),C0=gainCtx(L),B=S.boon,goal=B.goal,lv=id=>L['boon:'+id],G={};
  const gain=id=>G[id]??(G[id]=boonGain(id,C0));
  const gtxt=id=>{const b=BD(id);if(lv(id)>=b.max)return'maxed';return gainTxt(gain(id))||(id==='bellows'?'faster refining (not modelled)':id==='mgrit'||id==='veins'?'no income or fight change':'nothing modelled')};
  document.querySelectorAll('[data-pick]').forEach(sel=>{const i=+sel.dataset.pick;sel.innerHTML='<option value="">–</option>'+RAR.map(r=>`<optgroup label="${r}">${BOONS.filter(b=>b.rar===r).map(b=>`<option value="${b.id}"${B.pick[i]===b.id?' selected':''}${lv(b.id)>=b.max?' disabled':''}>${esc(b.name)}${lv(b.id)?' (Lv '+lv(b.id)+(lv(b.id)>=b.max?', maxed':'')+')':''}</option>`).join('')}</optgroup>`).join('')});
@@ -664,9 +669,9 @@ function renderBoon(){if(!$('blist'))return;const L=allLv(),C0={L,o0:ore(L,L).pe
 /* ---------- read-only: upgrades on other tabs that raise this tab's income ---------- */
 function renderElse(tab,what){const el=$('else-'+tab);if(!el)return;const L=allLv(),keys=[...new Set(what==='ore'?ORE_FX.map(f=>f[0]):[...COIN_FX.map(f=>f[0]),'boon:kr'])].filter(k=>tabOf(k)!==tab);
  const val=N=>what==='ore'?ore(N,L).perMin:coinMult(N,L),base=val(L),TN=Object.fromEntries(TABS);
- el.innerHTML=keys.map(k=>{const t=k.split(':')[0],l=L[k],max=keyMax(k),mx=l>=max,off=t==='pet'&&!l,g=mx||off?0:gainOf(val({...L,[k]:l+1}),base);
+ el.innerHTML=keys.map(k=>{const t=k.split(':')[0],l=L[k],max=keyMax(k),mx=l>=max,off=t==='pet'&&!l,g=mx?0:gainOf(val({...L,[k]:l+1}),base);
   return`<tr><td class="nm">${esc(keyName(k))} <span class="sm mute">${esc(keyEff(k))}</span></td><td class="sm">${TN[tabOf(k)]}${t==='pet'?' (levels by itself)':''}</td>
-  <td class="num">${off?'not owned':l+' / '+max}</td><td class="num">${mx?'maxed':off?'–':g>0?pct(g)+' '+(what==='ore'?'ore':'coins'):'none'}</td><td><button class="ghost" data-go="${k}">Go to it</button></td></tr>`}).join('')}
+  <td class="num">${off?'not owned':l+' / '+max}</td><td class="num">${mx?'maxed':g>0?pct(g)+' '+(what==='ore'?'ore':'coins')+(off?' if bought':''):'none'}</td><td><button class="ghost" data-go="${k}">Go to it</button></td></tr>`}).join('')}
 
 /* ---------- game stats (overrides) ---------- */
 const ovCalc=(tab,k)=>tab==='combat'?cbCalc(k,allLv()):tab==='snow'?snowCalc(k,levels()):tab==='res'?oreCalc(k,allLv()):coinCalcShown(allLv());
