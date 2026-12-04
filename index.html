@@ -615,14 +615,14 @@ function fight(L,L0=allLv(),ef){const def=!ef&&!enemySet(),dw=def?nextBoss(L0):0
 function fScore(k,L,f0){if(!f0.ok)return 0;const f1=fight({...L,[k]:(L[k]||0)+1},L);
  if(f0.ttd===Infinity||f1.ttd===Infinity&&f0.ttk===Infinity)return gainOf(1/f1.ttk,1/f0.ttk);if(f1.str===Infinity)return BIG;return gainOf(f1.str,f0.str)}
 /* Christmas Coins a minute: typed, or a full run from wave 1 to your deepest boss, all times your coin bonus:
-   - 14 small mobs per 5 waves at about 4 coins before the bonus early on (3 to 5 by enemy type), rising about 0.83 every 25 waves
-     (at 654% you saw 33/39/46/52, which is 5 to 8 before the bonus, around waves 75 to 90)
+   - 14 small mobs per 5 waves at 4 coins before the bonus on average (Elves 3, Snowmen 5, Puddings, Trees, Mimics and Nutcrackers 4),
+     +25% of that every 25 waves (Nutcrackers at 654%: 26, then 33, 39, 46 and 52, which is 4, 5, 6, 7 and 8 before the bonus)
    - a Snow King every 5 waves: 18 coins before the bonus, +6 every 25 waves (196 at wave 75 and 235 at wave 85 at 654% fit exactly)
    divided by how long the run takes: each wave 4.5s + 0.17s × its number (fits a timed run from wave 6 to 58 within ~20s),
    scaled by your attack time, since attack speed sets game speed and that run was at a 0.99s attack time.
    It's a rough estimate from depth and attack speed: being too weak to one-shot mobs early isn't counted */
 const runSecs=W=>{let s=0;for(let w=1;w<=W;w++)s+=4.5+.17*w;return s};
-const MOB=w=>4+.83*Math.floor((w-1)/25);
+const MOB=w=>4*(1+Math.floor((w-1)/25)/4);
 function coinRun(){const n=Math.max(1,Math.floor(bestWave(allLv())/5)),L=allLv(),m=coinMult(L,L);let coins=0;for(let i=1;i<=n;i++)coins+=(14*MOB(5*i)+BOSS(5*i).coins)*m;
  const spd=cbVal('atime',L)/.99;return{n,coins,m,spd,mins:runSecs(5*n)*spd/60}}
 const cpmUse=()=>{const c=S.coin.cfg;if(+c.cpm>0)return+c.cpm;const r=coinRun();return r.coins/r.mins};
