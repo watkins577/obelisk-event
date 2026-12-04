@@ -255,6 +255,9 @@ function tWhy(t){const lv=S.coin.lv;if(OTHER[t.id]&&(lv[OTHER[t.id]]||0)>0)retur
 const tLocked=t=>!!tWhy(t);
 /* ore types open by wave: Baubles from the start, Cookies at 6, Gingerbread at 11, Sleigh Bells at 16 */
 const ORE_WAVE=[0,6,11,16];
+/* why a bar upgrade can't be bought yet: its ore type hasn't opened, or (Gem Bars) the one before it isn't bought yet, since they unlock in order */
+function refWhy(r){if(r.bar==='gem'){const G=REF.filter(x=>x.bar==='gem'),i=G.indexOf(r);return i>0&&!(S.res.lv[G[i-1].id]>0)?'needs '+G[i-1].name+' (Gem Bars) first':''}
+ const i=ORES.findIndex(x=>x[3]===r.bar);return i>=unl()?ORES[i][0]+' open at wave '+ORE_WAVE[i]:''}
 
 /* ---------- snowflake model: stats from your levels, or your typed game stats moved by later levels ---------- */
 const SN={auto:[0,4,'auto'],gold:[0,2,'gold'],G:[5,1,'gm'],rb:[0,1,'rb'],R:[5,1,'rm']};
@@ -423,7 +426,7 @@ ${ovSection('coin','Game stats',`The game's coin % is your total coin income aga
 <section class="band" style="padding-top:0"><div class="wrap">
  <h2>Your boons</h2><p class="sm" id="bsum" style="margin-top:0"></p>
  <div class="scroll"><table class="stack"><thead><tr><th>Boon</th><th>Rarity</th><th>Level</th><th>Effect per level</th><th class="num">Next level gives</th></tr></thead><tbody id="blist"></tbody></table></div>
- <p class="sm mute">Boon list from the event wiki. More boon slots come from the Gem Bar upgrade Unlock a Boon, on the Resources tab.</p>
+ <p class="sm" id="bcount"></p><p class="sm mute">Boon list from the event wiki. More boon slots come from the Gem Bar upgrade Unlock a Boon, on the Resources tab.</p>
 </div></section>
 </div>
 <div id="v-over"${C().tab==='over'?'':' hidden'}>
@@ -542,18 +545,18 @@ setInterval(tick,1000);
 
 /* ---------- resources tab ---------- */
 function refList(){const L=allLv(),o0=ore(L,L),m0=coinMult(L,L),f0=fight(L,L);
- return REF.map(r=>{const k='res:'+r.id,l=L[k],mx=l>=r.max,cost=refPrice(r,l),N={...L,[k]:l+1};
-  const og=mx?0:gainOf(ore(N,L).perMin,o0.perMin),cg=mx?0:coinMult(N,L)/m0-1,kind=og>1e-12?'ore':cg>1e-12?'coins':'',g=kind==='ore'?og:cg;
+ return REF.map(r=>{const k='res:'+r.id,l=L[k],why=refWhy(r),lk=!!why,mx=l>=r.max,cost=refPrice(r,l),N={...L,[k]:l+1};
+  const og=mx||lk?0:gainOf(ore(N,L).perMin,o0.perMin),cg=mx||lk?0:coinMult(N,L)/m0-1,kind=og>1e-12?'ore':cg>1e-12?'coins':'',g=kind==='ore'?og:cg;
   let tm=0;for(let i=l;i<r.max;i++)tm+=refPrice(r,i);const bh=barsHour(r.bar,o0);
-  const fg=mx?0:fScore(k,L,f0);
-  return{r,k,l,mx,cost,g,kind,tm,fg,pf:fg>1e-12&&cost>0?fg/cost*100:NaN,per:kind&&cost>0?g/cost*100:NaN,takes:mx?'':bh>0?dur(cost/bh*3600):'–'}})}
+  const fg=mx||lk?0:fScore(k,L,f0);
+  return{r,k,l,why,lk,mx,cost,g,kind,tm,fg,pf:fg>1e-12&&cost>0?fg/cost*100:NaN,per:kind&&cost>0?g/cost*100:NaN,takes:mx?'':bh>0?dur(cost/bh*3600):'–'}})}
 function renderRes(){if(!$('rshop'))return;const list=refList(),L=allLv(),o=ore(L,L),c=S.res.cfg,best=(a,kind)=>a.filter(x=>x.kind===kind&&isFinite(x.per)).sort((p,q)=>q.per-p.per)[0];
  $('rbest').innerHTML=Object.entries(BARS).map(([b,n])=>{const a=list.filter(x=>x.r.bar===b),bs=[best(a,'ore'),best(a,'coins')].filter(Boolean).map(x=>({x,g:x.g,what:x.kind})),bf=a.filter(x=>isFinite(x.pf)).sort((p,q)=>q.pf-p.pf)[0];if(bf)bs.push({x:bf,g:bf.fg,what:'fight strength'});
   return`<div class="card${bs.length?' top1':''}"><div class="sm"><b>Best for ${esc(n)}</b></div>${bs.length?bs.map(({x,g,what})=>`<div class="big">${esc(x.r.name)}</div><div>${pct(g)} ${what} for ${fmt(x.cost,0)}${x.takes&&x.takes!=='–'?` · takes ${esc(x.takes)}`:''}</div>`).join(''):`<div class="big">Nothing</div><div class="sm">Nothing left here raises income.</div>`}</div>`}).join('');
  $('rores').innerHTML=`<div><div class="sm mute">All ores</div><b class="big" style="font-size:22px">${fmt(ORES.reduce((a,x,i)=>a+oreHour(o,i),0),0)}</b><span class="sm"> /hour</span></div>`+ORES.map((x,i)=>i<unl()||measured()?`<div><div class="sm mute">${x[0]}</div><b class="big" style="font-size:22px">${fmt(oreHour(o,i),0)}</b><span class="sm"> /hour</span><div class="sm">${fmt(oreHour(o,i)/x[2],1)} bars/hour</div></div>`:`<div><div class="sm mute">${x[0]}</div><span class="sm">Not unlocked</span></div>`).join('');
  $('rnote').textContent=`${fmt(o.T,2)}s between spawns; ${fmt(o.am*100,1)}% of ores auto mined${c.roll2==='no'?'':` (${fmt(o.a*100,1)}% a roll, two rolls each)`}${c.manual>0?`, ${fmt(o.caught*100,1)}% with your tapping`:''}; each ore worth ×${fmt(o.E,3)} on average with golden ones. ${measured()?'Ore numbers use your measured sample.':'Spawns are split evenly between the ore types you have unlocked until you measure them (Game stats, below).'}`;
- $('rshop').innerHTML=list.map(x=>`<tr id="${rowId(x.k)}"><td class="nm">${esc(x.r.name)} <span class="sm mute">${esc(x.r.eff)}</span></td><td class="sm">${esc(BARS[x.r.bar])}</td><td>${lvIn(x.k,x.l,x.r.max,x.r.name)}</td>
-  <td class="num">${x.mx?'–':fmt(x.cost,0)}</td><td class="num">${x.mx?'–':fmt(x.tm,0)}</td><td class="num">${[x.kind?pct(x.g)+' '+x.kind:'',x.fg>1e-12?pct(x.fg)+' fights':''].filter(Boolean).join(', ')||(x.mx?'':'–')}</td><td class="num">${isFinite(x.per)?fmt(x.per*100,2)+'%':''}</td><td class="num">${esc(x.takes)}</td><td>${buyBtn(x.k,x.mx)}</td></tr>`).join('');
+ $('rshop').innerHTML=list.map(x=>`<tr id="${rowId(x.k)}"${x.lk&&!x.mx?' style="opacity:.5"':''}><td class="nm">${esc(x.r.name)} <span class="sm mute">${esc(x.r.eff)}${x.lk&&!x.mx?' · '+esc(x.why):''}</span></td><td class="sm">${esc(BARS[x.r.bar])}</td><td>${lvIn(x.k,x.l,x.r.max,x.r.name)}</td>
+  <td class="num">${x.mx?'–':x.lk?'locked':fmt(x.cost,0)}</td><td class="num">${x.mx?'–':fmt(x.tm,0)}</td><td class="num">${[x.kind?pct(x.g)+' '+x.kind:'',x.fg>1e-12?pct(x.fg)+' fights':''].filter(Boolean).join(', ')||(x.mx?'':'–')}</td><td class="num">${isFinite(x.per)?fmt(x.per*100,2)+'%':''}</td><td class="num">${esc(x.takes)}</td><td>${buyBtn(x.k,x.mx,x.lk)}</td></tr>`).join('');
  renderElse('res','ore')}
 function renderHeld(){if(!$('rheld'))return;const sp=S.res.samp;$('rheld').innerHTML=ORES.map((o,i)=>{const h=S.res.held[i];return`<tr><td class="nm">${o[0]} <span class="sm mute">${o[2]} per bar</span></td>
  <td><input class="w-c" type="number" min="0" step="1" data-held="${i}:0" value="${esc(h[0]||0)}" aria-label="${o[0]}"></td><td><input class="w-c" type="number" min="0" step="1" data-held="${i}:1" value="${esc(h[1]||0)}" aria-label="${o[0]} bars"></td>
@@ -647,7 +650,7 @@ function recList(){const L=allLv(),C0=gainCtx(L),o=ore(L,L),lt=left(),end=isFini
  const c=[],z={cg:0,og:0,fg:0,sg:0,wv:0};
  analyse().list.forEach(x=>{if(!x.mx&&x.gain>0&&x.gain<BIG)c.push({k:'sf:'+x.d.id,cur:'sf',cost:x.cost,g:{...z,sg:x.gain}})});
  EXT.forEach(e=>{if(extDone(e))return;const k=(e.pet?'pet:':'snow:')+e.id;c.push({k,cur:'sf',cost:e.pet?e.cost:extPrice(e,S.snow.ext[e.id]||0),g:{...z,...keyGain(k,C0)}})});
- REF.forEach(r=>{const k='res:'+r.id,l=L[k];if(l<r.max)c.push({k,cur:r.bar,cost:refPrice(r,l),g:{...z,...keyGain(k,C0)}})});
+ REF.forEach(r=>{const k='res:'+r.id,l=L[k];if(l<r.max&&!refWhy(r))c.push({k,cur:r.bar,cost:refPrice(r,l),g:{...z,...keyGain(k,C0)}})});
  TRAIN.forEach(t=>{const k='coin:'+t.id,l=L[k];if(l<t.max&&!tLocked(t)&&(C().corr||!CORR.has(t.id)))c.push({k,cur:'coin',cost:tPrice(t,l),g:{...z,...keyGain(k,C0)}})});
  /* for each currency: buy its fight upgrades greedily (best gain per price) as a budget allows, recording spend against total fight strength */
  const cbk=new Set(cbKeys()),price=(k,l)=>{const[t,id]=k.split(":");return t==="snow"?extPrice(ED(id),l):t==="res"?refPrice(RD(id),l):t==="coin"?tPrice(TD(id),l):NaN};
@@ -725,6 +728,8 @@ function keyGain(k,C0){const L=C0.L,N={...L,[k]:(L[k]||0)+1};return{cg:coinMult(
 const boonGain=(id,C0)=>keyGain('boon:'+id,C0);
 const gainTxt=g=>[g.cg>1e-12?pct(g.cg)+' coins':'',g.og>1e-12?pct(g.og)+' ore':'',g.fg>1e-12?pct(g.fg)+' fight strength'+(g.wv>0?` (+${g.wv} boss waves)`:''):''].filter(Boolean).join(', ');
 function renderBoon(){if(!$('blist'))return;const L=allLv(),C0=gainCtx(L),B=S.boon,goal=B.goal,lv=id=>L['boon:'+id],G={};
+ {const bw=Math.max(0,Math.floor((waveNow()-1)/5)),gu=S.res.lv.boon||0,have=BOONS.reduce((a,b)=>a+(B.lv[b.id]||0),0);
+  $('bcount').innerHTML=`<b>Boon picks earned: about ${bw+gu}</b>: one for each boss wave you've cleared once (${bw}, up to wave ${waveNow()}${waveTyped()?'':', estimated'}) plus ${gu} from the Gem Bar upgrade Unlock a Boon. You have ${have} boon level${have===1?'':'s'} entered.`}
  const gain=id=>G[id]??(G[id]=boonGain(id,C0));
  const gtxt=id=>{const b=BD(id);if(lv(id)>=b.max)return'maxed';return gainTxt(gain(id))||(id==='bellows'?'faster refining (not modelled)':id==='mgrit'||id==='veins'?'no income or fight change':'nothing modelled')};
  document.querySelectorAll('[data-pick]').forEach(sel=>{const i=+sel.dataset.pick;sel.innerHTML='<option value="">–</option>'+RAR.map(r=>`<optgroup label="${r}">${BOONS.filter(b=>b.rar===r).map(b=>`<option value="${b.id}"${B.pick[i]===b.id?' selected':''}${lv(b.id)>=b.max?' disabled':''}>${esc(b.name)}${lv(b.id)?' (Lv '+lv(b.id)+(lv(b.id)>=b.max?', maxed':'')+')':''}</option>`).join('')}</optgroup>`).join('')});
@@ -792,7 +797,7 @@ function summary(){const fgT=x=>x.fg>1e-12?pct(x.fg,3)+' fight':'',J=a=>a.filter
   `RESOURCES: ${fmt(ORES.reduce((a,x,i)=>a+oreHour(o,i),0),0)} ores an hour (${measured()?'measured':'estimated'}; stats give ${fmt(o.perMin*60,0)}); `+ORES.map((x,i)=>`${x[0]} ${fmt(oreHour(o,i),0)} (${fmt(oreHour(o,i)/x[2],1)} bars)`).join(', '),
   `Spawn ${fmt(o.T,2)}s, auto mine ${fmt(o.a*100,1)}% a roll (${S.res.cfg.roll2==='no'?'one roll':'two rolls'}, ${fmt(o.am*100,1)}% mined), golden ${fmt(o.g*100,1)}% x${o.G}; typed game stats: ${ovs('res')}`,
   '| Bar upgrade | Paid in | Level | Next cost | Gain | Per 100 bars |','|---|---|---|---|---|---|',
-  ...refList().map(x=>`| ${x.r.name} | ${BARS[x.r.bar]} | ${x.l}/${x.r.max} | ${x.mx?'-':fmt(x.cost,0)} | ${J([x.kind?pct(x.g,3)+' '+x.kind:'',fgT(x)])} | ${J([isFinite(x.per)?fmt(x.per*100,3)+'% '+x.kind:'',isFinite(x.pf)?fmt(x.pf*100,3)+'% fight':''])} |`),'',
+  ...refList().map(x=>`| ${x.r.name} | ${BARS[x.r.bar]} | ${x.l}/${x.r.max} | ${x.mx?'-':x.lk?'locked ('+x.why+')':fmt(x.cost,0)} | ${J([x.kind?pct(x.g,3)+' '+x.kind:'',fgT(x)])} | ${J([isFinite(x.per)?fmt(x.per*100,3)+'% '+x.kind:'',isFinite(x.pf)?fmt(x.pf*100,3)+'% fight':''])} |`),'',
   `COINS: income x${fmt(coinMult(L,L),3)} of base; game coin % ${fmt(coinShown(L),1)} (typed: ${ovs('coin')}); King's Ransom ${L['boon:kr']?'yes':'no'}; coins per minute ${+S.coin.cfg.cpm>0?S.coin.cfg.cpm+' (typed)':'about '+fmt(cpmUse(),0)+' (estimated from a run)'}`,
   '| Training | Level | Next cost | Gain | Per 10,000 |','|---|---|---|---|---|',
   ...trainList().filter(x=>x.l>0||x.cg>1e-12||x.og>1e-12||x.fg>1e-12).map(x=>`| ${x.t.name} | ${x.l}/${x.t.max} | ${x.mx?'-':x.lk?'locked':fmt(x.cost,0)} | ${J([x.cg>1e-12?pct(x.cg,3)+' coins':'',x.og>1e-12?pct(x.og,3)+' ore':'',fgT(x)])} | ${J([isFinite(x.pc)?fmt(x.pc*100,3)+'% coins':'',isFinite(x.po)?fmt(x.po*100,3)+'% ore':'',isFinite(x.pf)?fmt(x.pf*100,3)+'% fight':''])} |`),
