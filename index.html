@@ -544,9 +544,11 @@ function tick(){if(!$('wallet'))return;const r=rate(),T=left();
 setInterval(tick,1000);
 
 /* ---------- resources tab ---------- */
-function refList(){const L=allLv(),o0=ore(L,L),m0=coinMult(L,L),f0=fight(L,L);
+/* coins a minute, relative: the coin bonus, and game speed (attack speed sets it, so a run takes time in step with attack time) */
+const coinRate=(N,L)=>coinMult(N,L)/cbVal('atime',N,L);
+function refList(){const L=allLv(),o0=ore(L,L),m0=coinRate(L,L),f0=fight(L,L);
  return REF.map(r=>{const k='res:'+r.id,l=L[k],why=refWhy(r),lk=!!why,mx=l>=r.max,cost=refPrice(r,l),N={...L,[k]:l+1};
-  const og=mx||lk?0:gainOf(ore(N,L).perMin,o0.perMin),cg=mx||lk?0:coinMult(N,L)/m0-1,kind=og>1e-12?'ore':cg>1e-12?'coins':'',g=kind==='ore'?og:cg;
+  const og=mx||lk?0:gainOf(ore(N,L).perMin,o0.perMin),cg=mx||lk?0:coinRate(N,L)/m0-1,kind=og>1e-12?'ore':cg>1e-12?'coins':'',g=kind==='ore'?og:cg;
   let tm=0;for(let i=l;i<r.max;i++)tm+=refPrice(r,i);const bh=barsHour(r.bar,o0);
   const fg=mx||lk?0:fScore(k,L,f0);
   return{r,k,l,why,lk,mx,cost,g,kind,tm,fg,pf:fg>1e-12&&cost>0?fg/cost*100:NaN,per:kind&&cost>0?g/cost*100:NaN,takes:mx?'':bh>0?dur(cost/bh*3600):'–'}})}
@@ -705,9 +707,9 @@ function renderOver(){if(!$('otab'))return;renderRec();const rows=[],L=allLv(),T
  $('ofight').textContent=fight(L,L).ok?'':'Fight gains need an enemy typed in on the Combat tab.'}
 
 /* ---------- coins tab ---------- */
-function trainList(){const L=allLv(),o0=ore(L,L).perMin,m0=coinMult(L,L),cpm=cpmUse(),f0=fight(L,L);
+function trainList(){const L=allLv(),o0=ore(L,L).perMin,m0=coinRate(L,L),cpm=cpmUse(),f0=fight(L,L);
  return TRAIN.filter(t=>C().corr||!CORR.has(t.id)).map(t=>{const k='coin:'+t.id,l=L[k],mx=l>=t.max,lk=tLocked(t),cost=tPrice(t,l),N={...L,[k]:l+1};
-  const cg=mx||lk?0:coinMult(N,L)/m0-1,og=mx||lk?0:gainOf(ore(N,L).perMin,o0);let tm=0;if(!lk)for(let i=l;i<t.max;i++)tm+=tPrice(t,i);const fg=mx||lk?0:fScore(k,L,f0);
+  const cg=mx||lk?0:coinRate(N,L)/m0-1,og=mx||lk?0:gainOf(ore(N,L).perMin,o0);let tm=0;if(!lk)for(let i=l;i<t.max;i++)tm+=tPrice(t,i);const fg=mx||lk?0:fScore(k,L,f0);
   return{t,k,l,mx,lk,cost,cg,og,tm,fg,pf:fg>1e-12?fg/cost*1e4:NaN,pc:cg>1e-12?cg/cost*1e4:NaN,po:og>1e-12?og/cost*1e4:NaN,takes:mx||lk?'':cpm>0?dur(cost/cpm*60):'–'}})}
 function renderCoin(){if(!$('tree'))return;const list=trainList(),L=allLv(),cpm=cpmUse();
  const card=(title,key,g,what)=>{const b=list.filter(x=>isFinite(x[key])).sort((p,q)=>q[key]-p[key])[0];
@@ -724,8 +726,8 @@ function renderCoin(){if(!$('tree'))return;const list=trainList(),L=allLv(),cpm=
 /* ---------- boons tab ---------- */
 /* what one more level of a boon gives: coin and ore income, fight strength and boss waves */
 /* what one more level of anything gives (for a pet you don't own, buying it): coin and ore income, fight strength and boss waves */
-const gainCtx=L=>({L,o0:ore(L,L).perMin,m0:coinMult(L,L),f0:fight(L,L),w0:bestWave(L)});
-function keyGain(k,C0){const L=C0.L,N={...L,[k]:(L[k]||0)+1};return{cg:coinMult(N,L)/C0.m0-1,og:gainOf(ore(N,L).perMin,C0.o0),fg:fScore(k,L,C0.f0),wv:bestWave(N)-C0.w0}}
+const gainCtx=L=>({L,o0:ore(L,L).perMin,m0:coinRate(L,L),f0:fight(L,L),w0:bestWave(L)});
+function keyGain(k,C0){const L=C0.L,N={...L,[k]:(L[k]||0)+1};return{cg:coinRate(N,L)/C0.m0-1,og:gainOf(ore(N,L).perMin,C0.o0),fg:fScore(k,L,C0.f0),wv:bestWave(N)-C0.w0}}
 const boonGain=(id,C0)=>keyGain('boon:'+id,C0);
 const gainTxt=g=>[g.cg>1e-12?pct(g.cg)+' coins':'',g.og>1e-12?pct(g.og)+' ore':'',g.fg>1e-12?pct(g.fg)+' fight strength'+(g.wv>0?` (+${g.wv} boss waves)`:''):''].filter(Boolean).join(', ');
 function renderBoon(){if(!$('blist'))return;const L=allLv(),C0=gainCtx(L),B=S.boon,goal=B.goal,lv=id=>L['boon:'+id],G={};
@@ -748,8 +750,8 @@ function renderBoon(){if(!$('blist'))return;const L=allLv(),C0=gainCtx(L),B=S.bo
  $('blist').innerHTML=BOONS.map(b=>`<tr id="${rowId('boon:'+b.id)}"><td class="nm">${esc(b.name)}</td><td class="sm">${b.rar}</td><td>${lvIn('boon:'+b.id,lv(b.id),b.max,b.name)}</td><td class="sm mute">${esc(b.eff)}</td><td class="num">${esc(gtxt(b.id))}</td></tr>`).join('')}
 
 /* ---------- read-only: upgrades on other tabs that raise this tab's income ---------- */
-function renderElse(tab,what){const el=$('else-'+tab);if(!el)return;const L=allLv(),keys=[...new Set(what==='ore'?ORE_FX.map(f=>f[0]):[...COIN_FX.map(f=>f[0]),'boon:kr'])].filter(k=>tabOf(k)!==tab);
- const val=N=>what==='ore'?ore(N,L).perMin:coinMult(N,L),base=val(L),TN=Object.fromEntries(TABS);
+function renderElse(tab,what){const el=$('else-'+tab);if(!el)return;const L=allLv(),keys=[...new Set(what==='ore'?ORE_FX.map(f=>f[0]):[...COIN_FX.map(f=>f[0]),'boon:kr',...CB_FX.filter(f=>f[1]==='atime'||f[1]==='aspd').map(f=>f[0])])].filter(k=>tabOf(k)!==tab);
+ const val=N=>what==='ore'?ore(N,L).perMin:coinRate(N,L),base=val(L),TN=Object.fromEntries(TABS);
  el.innerHTML=keys.map(k=>{const t=k.split(':')[0],l=L[k],max=keyMax(k),mx=l>=max,off=t==='pet'&&!l,g=mx?0:gainOf(val({...L,[k]:l+1}),base);
   return`<tr><td class="nm">${esc(keyName(k))} <span class="sm mute">${esc(keyEff(k))}</span></td><td class="sm">${TN[tabOf(k)]}${t==='pet'?' (levels by itself)':''}</td>
   <td class="num">${off?'not owned':l+' / '+max}</td><td class="num">${mx?'maxed':g>0?pct(g)+' '+(what==='ore'?'ore':'coins')+(off?' if bought':''):'none'}</td><td><button class="ghost" data-go="${k}">Go to it</button></td></tr>`}).join('')}
