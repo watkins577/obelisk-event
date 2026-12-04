@@ -452,8 +452,8 @@ ${ovSection('combat','Your combat stats',`Type a stat only if the game's stats s
 </div>
 <section class="band"><div class="wrap">
  <h2>Export and import</h2>
- <p class="mute sm" style="margin-top:0"><b>Copy backup</b> gives you everything as one block of text to keep or move to another device. <b>Import backup</b> loads a backup you paste into the box (it replaces what's here). <b>Copy results for Claude</b> gives a readable summary with the backup attached, ready to paste into a chat. <b>Reset to unbought</b> puts every upgrade back to level 0 (press it twice); copy a backup first.</p>
- <div class="skins" style="margin-bottom:10px"><button data-io="backup">Copy backup</button><button data-io="summary">Copy results for Claude</button><button class="ghost" data-io="import">Import backup</button><button class="ghost" data-io="fresh" id="freshBtn">Reset to unbought</button></div>
+ <p class="mute sm" style="margin-top:0"><b>Copy backup</b> gives you everything as one block of text to keep or move to another device. <b>Import backup</b> loads a backup you paste into the box (it replaces what's here). <b>Copy results</b> gives a readable summary with the backup attached, ready to paste into a chat. <b>Reset to unbought</b> puts every upgrade back to level 0 (press it twice); copy a backup first.</p>
+ <div class="skins" style="margin-bottom:10px"><button data-io="backup">Copy backup</button><button data-io="summary">Copy results</button><button class="ghost" data-io="import">Import backup</button><button class="ghost" data-io="fresh" id="freshBtn">Reset to unbought</button></div>
  <textarea id="io" rows="9" spellcheck="false" placeholder="Exports appear here. To import, paste a backup here, then press Import backup." style="width:100%;font:13px/1.45 ui-monospace,Consolas,monospace;color:var(--ink);background:var(--bg);border:1.5px solid var(--line);border-radius:10px;padding:10px"></textarea>
  <p class="sm" id="iomsg" role="status"></p><p class="status mute" id="status"></p>
 </div></section></div>`)}
@@ -777,7 +777,7 @@ function summary(){const{now,list}=analyse(),c=C(),r=rate(),L=allLv(),o=ore(L,L)
   `Spawn ${fmt(o.T,2)}s, auto mine ${fmt(o.a*100,1)}% a roll (${S.res.cfg.roll2==='no'?'one roll':'two rolls'}, ${fmt(o.am*100,1)}% mined), golden ${fmt(o.g*100,1)}% x${o.G}; typed game stats: ${ovs('res')}`,
   '| Bar upgrade | Paid in | Level | Next cost | Gain | Per 100 bars |','|---|---|---|---|---|---|',
   ...refList().map(x=>`| ${x.r.name} | ${BARS[x.r.bar]} | ${x.l}/${x.r.max} | ${x.mx?'-':fmt(x.cost,0)} | ${x.kind?pct(x.g,3)+' '+x.kind:'-'} | ${isFinite(x.per)?fmt(x.per*100,3)+'%':'-'} |`),'',
-  `COINS: income x${fmt(coinMult(L,L),3)} of base; game coin % ${fmt(coinShown(L),1)} (typed: ${ovs('coin')}); King's Ransom ${L['boon:kr']?'yes':'no'}; coins per minute ${S.coin.cfg.cpm||'unknown'}`,
+  `COINS: income x${fmt(coinMult(L,L),3)} of base; game coin % ${fmt(coinShown(L),1)} (typed: ${ovs('coin')}); King's Ransom ${L['boon:kr']?'yes':'no'}; coins per minute ${+S.coin.cfg.cpm>0?S.coin.cfg.cpm+' (typed)':'about '+fmt(cpmUse(),0)+' (estimated from a run)'}`,
   '| Training | Level | Next cost | Gain | Per 10,000 |','|---|---|---|---|---|',
   ...trainList().filter(x=>x.l>0||x.cg>1e-12||x.og>1e-12).map(x=>`| ${x.t.name} | ${x.l}/${x.t.max} | ${x.mx?'-':x.lk?'locked':fmt(x.cost,0)} | ${[x.cg>1e-12?pct(x.cg,3)+' coins':'',x.og>1e-12?pct(x.og,3)+' ore':''].filter(Boolean).join(', ')||'-'} | ${[isFinite(x.pc)?fmt(x.pc*100,3)+'% coins':'',isFinite(x.po)?fmt(x.po*100,3)+'% ore':''].filter(Boolean).join(', ')||'-'} |`),
   '',fightSummary(),
