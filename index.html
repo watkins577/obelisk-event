@@ -172,6 +172,14 @@ const CB_BASE={hp:90,atk:8,atime:2,crit:10,cd:2,arm:2,regen:0,dodge:5,acc:0,lsc:
 /* Snow King boss, before your cuts to enemy stats: fits all 9 bosses you read (waves 10–55) exactly once Weary Enemies, Power Sap,
    Armor Shred, Ice Plating and Gingerbread Leech are taken off; coins go 113, 151, 189 (+38 every 25 waves, steps taken at 26 and 51) */
 const BOSS=w=>({hp:36*w+84,atk:1.6*w+6,arm:Math.floor((w+15)/4),acc:10,dodge:5,crit:10,cd:2.5,regen:0,time:1.2,coins:18+6*Math.floor((w-1)/25)}); /* coins before the coin bonus: the screen's 113/151/189 are these ×6.3 */
+/* normal enemies, read from a recorded run (waves 73–85), before your cuts. Health = base × (1 + 0.3 per wave after the first)
+   (the Snow King's 36w + 84 is the same rule with a base of 120), attack = base × (1 + 0.2 per wave after the first),
+   armor = 1 per 4 waves + extra. w is how often each turns up: about 1 enemy in 14 is a Mimic (9–10 in the ~130 from waves 38–85) */
+const MOBS=[{id:'elf',name:'Elf',hp:12,atk:2.25,arm:0,time:.3,crit:5,cd:2,dodge:12,acc:10,w:6},{id:'pud',name:'Pudding',hp:16,atk:4,arm:0,time:.6,crit:5,cd:2,dodge:35,acc:0,w:6},
+ {id:'nut',name:'Nutcracker',hp:24,atk:5,arm:2,time:.72,crit:5,cd:2,dodge:5,acc:0,w:6},{id:'tree',name:'Tree',hp:30,atk:4,arm:1,time:1,crit:3,cd:2,dodge:0,acc:0,reg:.04,w:6},
+ {id:'snow',name:'Snowman',hp:50,atk:3.5,arm:5,time:1.4,crit:2,cd:2,dodge:0,acc:0,w:6},{id:'mimic',name:'Mimic',hp:10,atk:10,arm:-1,time:.9,crit:20,cd:2.5,dodge:0,acc:0,w:2.3}];
+const MOBW=MOBS.reduce((a,m)=>a+m.w,0);
+const mobAt=(m,w,cut)=>({name:m.name,hp:m.hp*(1+.3*(w-1)),atk:Math.max(0,m.atk*(1+.2*(w-1))+cut.atk),arm:Math.max(0,Math.floor((w-1)/4)+m.arm+cut.arm),time:Math.max(.05,m.time+cut.time),crit:m.crit,cd:Math.max(1,m.cd+cut.cd),dodge:m.dodge,acc:m.acc,reg:(m.reg||0)*m.hp*(1+.3*(w-1))});
 const ENEMY=[['hp','Max health'],['atk','Attack damage'],['arm','Armor'],['acc','Accuracy %'],['dodge','Dodge %'],['crit','Crit chance %'],['cd','Crit damage ×'],['regen','Health regen /s'],['time','Attack time (s)'],['coins','Coins dropped']];
 const BD=id=>BOONS.find(b=>b.id===id), SD=id=>SNOW.find(d=>d.id===id), ED=id=>EXT.find(e=>e.id===id), RD=id=>REF.find(r=>r.id===id), TD=id=>TRAIN.find(t=>t.id===id);
 const snowPrice=(d,l)=>l>=d.max?NaN:Math.round(d.base*d.ratio**l), extPrice=(e,l)=>l>=e.max?NaN:Math.round(e.base*1.4**l);
@@ -467,7 +475,7 @@ ${ovSection('coin','Game stats',`The game's coin % is your total coin income aga
 <section class="band" style="padding-top:0"><div class="wrap">
  <h2>Upgrades that help in fights</h2>
  <p class="sm mute" style="margin-top:0" id="fnote"></p>
- <div class="scroll"><table class="stack"><thead><tr><th>Upgrade</th><th>On tab</th><th class="num">Level</th><th class="num">Next cost</th><th class="num">Boss waves</th><th class="num">Damage</th><th class="num">Lasting</th><th class="num">Fight strength</th><th></th></tr></thead><tbody id="ftab"></tbody></table></div>
+ <div class="scroll"><table class="stack"><thead><tr><th>Upgrade</th><th>On tab</th><th class="num">Level</th><th class="num">Next cost</th><th class="num">Waves</th><th class="num">Damage</th><th class="num">Lasting</th><th class="num">Fight strength</th><th></th></tr></thead><tbody id="ftab"></tbody></table></div>
  <p class="sm mute"><b>Fight strength</b> is how long you last divided by how long a kill takes: above 1 you win. Once nothing can beat you, it ranks by faster kills instead. The wiki gives no combat formulas, so armor is taken off each hit before crits (as with the Obelisk), hit chance is 100% minus (dodge − accuracy), and attack speed takes seconds straight off attack time (+0.02 attack speed is −0.02s). The Snowball isn't counted.</p>
 </div></section>
 ${ovSection('combat','Your combat stats',`Type a stat only if the game's stats screen shows something different from what your levels give.`)}
@@ -592,16 +600,36 @@ function enemyAt(L,L0=allLv()){const e=S.fight.enemy,d=k=>cbSum(k,L)-cbSum(k,L0)
  return{hp:n('hp',0),atk:Math.max(0,n('atk',0)+d('eatk')),arm:Math.max(0,n('arm',0)+d('earm')),acc:n('acc',0),dodge:n('dodge',0),crit:n('crit',0),cd:Math.max(1,n('cd',1.5)+d('ecd')),regen:n('regen',0),time:Math.max(.05,n('time',0)+d('etime')),coins:n('coins',0)}}
 const enemySet=()=>{const e=S.fight.enemy;return e.hp>0&&e.atk!=null&&e.time>0};
 const bossShown=(w,L)=>{const b=BOSS(w);return{...b,atk:Math.max(0,b.atk+cbSum('eatk',L)),arm:Math.max(0,b.arm+cbSum('earm',L)),cd:Math.max(1,b.cd+cbSum('ecd',L)),time:Math.max(.05,b.time+cbSum('etime',L)),coins:b.coins*coinMult(L,L)}};
-/* highest wave whose Snow King you beat one on one (fight strength only falls as waves rise) */
-function bestWave(L){let lo=0,hi=2000;while(lo<hi){const m=Math.ceil((lo+hi)/2);if(fight(L,L,N=>bossShown(m,N)).str>=1)lo=m;else hi=m-1}return lo}
+/* a run played wave by wave: 3 enemies a wave (2 and the Snow King every 5th, so 14 per 5 waves, as recorded), picked at random,
+   your health carried through, healing by regen while walking (a wave takes 4.5s + 0.17s × its number, scaled by attack time) and by lifesteal.
+   Enemies swing first, as the recording showed. 60 runs with a fixed seed, so numbers don't flicker and one more level compares like with like */
+const RUN_N=60,RUN_CAP=400,RW=new Map();let runN=RUN_N; /* the plan simulation uses fewer runs per check, to stay quick */
+function waveRun(L){const P=Object.fromEntries(OV.combat.map(([k])=>[k,cbVal(k,L)])),cut={atk:cbSum('eatk',L),arm:cbSum('earm',L),cd:cbSum('ecd',L),time:cbSum('etime',L)},key=JSON.stringify([P,cut,runN]);
+ if(RW.has(key))return RW.get(key);if(RW.size>400)RW.clear();
+ let seed=4242;const rand=()=>{seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
+ const pT=Math.max(.4,P.atime),cp=clamp01(P.crit/100),ls=clamp01(P.lsc/100),cd=Math.max(1,P.cd);
+ const duel=(E,ph)=>{const pHit=clamp01(1-(E.dodge-P.acc)/100),eHit=clamp01(1-(P.dodge-E.acc)/100),pB=Math.max(0,P.atk-E.arm),eB=Math.max(0,E.atk-P.arm),ce=clamp01(E.crit/100);
+  let eh=E.hp,t=0,tp=0,te=0;while(t<120){const ea=te<=tp,nt=ea?te:tp,dt=nt-t;ph=Math.min(P.hp,ph+P.regen*dt);eh=Math.min(E.hp,eh+E.reg*dt);t=nt;
+   if(ea){if(rand()<eHit)ph-=eB*(rand()<ce?E.cd:1);if(ph<=0)return[0,t];te+=E.time}
+   else{if(rand()<pHit){const d=pB*(rand()<cp?cd:1);eh-=d;if(rand()<ls)ph=Math.min(P.hp,ph+d*P.lsa/100)}if(eh<=0)return[ph,t];tp+=pT}}return[0,t]};
+ const ends=[],by={};
+ const N=runN;for(let r=0;r<N;r++){let ph=P.hp,w=1,dead=null;
+  for(;w<=RUN_CAP&&!dead;w++){const boss=w%5===0,n=boss?3:3,walk=(4.5+.17*w)*pT/.99/n;let last=0;
+   for(let i=0;i<n;i++){let E;if(boss&&i===n-1)E={...bossShown(w,L),name:'Snow King',reg:0};else{let x=rand()*MOBW,m=MOBS[0];for(const q of MOBS){if((x-=q.w)<0){m=q;break}}E=mobAt(m,w,cut)}
+    ph=Math.min(P.hp,ph+P.regen*Math.max(0,walk-last));const[h,t]=duel(E,ph);last=t;if(h<=0){dead=E.name;break}ph=h}}
+  const cl=dead?w-2:RUN_CAP;ends.push(cl);if(dead)by[dead]=(by[dead]||0)+1}
+ ends.sort((a,b)=>a-b);const q=p=>ends[Math.min(N-1,Math.floor(p*N))];
+ const res={med:q(.5),lo:q(.1),hi:q(.9),mean:ends.reduce((a,b)=>a+b,0)/N,by};RW.set(key,res);return res}
+/* deepest wave a typical run clears (half your runs get further) */
+function bestWave(L){return waveRun(L).med}
 /* Snow Kings come every 5 waves */
 const NB=new WeakMap(),nextBoss=L=>{if(!NB.has(L))NB.set(L,Math.floor(bestWave(L)/5)*5+5);return NB.get(L)};
-/* win chance: the fight played out blow by blow with dodges, crits and lifesteal rolled (a fixed seed, so the number doesn't flicker) */
+/* win chance: the fight played out blow by blow, the enemy swinging first, with dodges, crits and lifesteal rolled (a fixed seed, so the number doesn't flicker) */
 function winChance(f,n=600){const P=f.P,E=f.E,pT=Math.max(.4,P.atime),eT=E.time,pBase=Math.max(0,P.atk-E.arm),eBase=Math.max(0,E.atk-P.arm),cp=clamp01(P.crit/100),ce=clamp01(E.crit/100),ls=clamp01(P.lsc/100);
  if(!(E.hp>0)||!(eT>0))return NaN;let seed=12345,wins=0;const rand=()=>{seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
- for(let i=0;i<n;i++){let ph=P.hp,eh=E.hp,t=0,tp=pT,te=eT;
+ for(let i=0;i<n;i++){let ph=P.hp,eh=E.hp,t=0,tp=0,te=0;
   while(t<600){const nt=Math.min(tp,te),dt=nt-t;ph=Math.min(P.hp,ph+P.regen*dt);eh=Math.min(E.hp,eh+E.regen*dt);t=nt;
-   if(tp<=te){if(rand()<f.hit){const d=pBase*(rand()<cp?P.cd:1);eh-=d;if(rand()<ls)ph=Math.min(P.hp,ph+d*P.lsa/100)}if(eh<=0){wins++;break}tp+=pT}
+   if(tp<te){if(rand()<f.hit){const d=pBase*(rand()<cp?P.cd:1);eh-=d;if(rand()<ls)ph=Math.min(P.hp,ph+d*P.lsa/100)}if(eh<=0){wins++;break}tp+=pT}
    else{if(rand()<f.eHit)ph-=eBase*(rand()<ce?E.cd:1);if(ph<=0)break;te+=eT}}}
  return wins/n}
 /* with no enemy typed, the fight is against the next Snow King you can't beat yet */
@@ -637,7 +665,8 @@ function renderFight(){if(!$('fsum'))return;const L=allLv(),f=fight(L,L),P=f.P;
  document.querySelectorAll('[data-en]').forEach(i=>{if(document.activeElement!==i)i.value=i.dataset.en==='label'?S.fight.label:S.fight.enemy[i.dataset.en]??''});
  const card=(t,b,sm='')=>`<div class="card"><div class="sm"><b>${t}</b></div><div class="big">${b}</div><div class="sm">${sm}</div></div>`;
  const bw=bestWave(L),bb=Math.floor(bw/5)*5,nb=bb+5,fn=fight(L,L,N=>bossShown(nb,N)),wn=winChance(fn),wc=winChance(f);
- $('fsum').innerHTML=card('Highest Snow King you beat',bw>=2000?'Every wave':'Wave '+bb,`On average, one on one, from full health. The wave ${nb} Snow King has ${fmt(BOSS(nb).hp,0)} health and hits for ${fmt(bossShown(nb,L).atk,0)} after your cuts: you'd win about ${fmt(wn*100,0)}% of the time.`)+(!f.ok?`<div class="card"><div class="sm"><b>No enemy yet</b></div><div class="sm">Type an enemy's health, attack damage and attack time below (more if you can) to see how the fight goes.</div></div>`+card('Your damage per second',fmt(f.dps,1),`${fmt(f.per,1)} a hit on average every ${fmt(P.atime,2)}s`)
+ const wr=waveRun(L),dl=Object.entries(wr.by).sort((a,b)=>b[1]-a[1]).map(([k,n])=>k+' '+fmt(n/RUN_N*100,0)+'%').join(', ');
+ $('fsum').innerHTML=card('How deep a run gets',bw>=RUN_CAP?'Every wave':'Wave '+bw,`Half your runs get past wave ${bw}; 1 in 10 stop by wave ${wr.lo}, 1 in 10 pass wave ${wr.hi}. Played wave by wave with your health carried through. What ends runs: ${dl||'nothing'}. One on one from full health, you'd beat the wave ${nb} Snow King about ${fmt(wn*100,0)}% of the time.`)+(!f.ok?`<div class="card"><div class="sm"><b>No enemy yet</b></div><div class="sm">Type an enemy's health, attack damage and attack time below (more if you can) to see how the fight goes.</div></div>`+card('Your damage per second',fmt(f.dps,1),`${fmt(f.per,1)} a hit on average every ${fmt(P.atime,2)}s`)
   :card(f.str>=1?'You win this fight':'You lose this fight',f.str===Infinity?'Can\'t lose':'×'+fmt(f.str,2)+' strength',f.str===Infinity?'It can\'t out-damage your healing.':`${f.def?`Against the wave ${f.dw} Snow King. `:''}You last ${tm(f.ttd)}; a kill takes ${tm(f.ttk)} on average. Win chance about ${fmt(wc*100,0)}%.`)
   +card('Kill time',tm(f.ttk),`${fmt(f.dps,1)} damage a second: ${fmt(f.hit*100,0)}% of hits land, ${fmt(f.per,1)} each on average after its ${fmt(f.E.arm,0)} armor`)
   +card('Enemies in a row',f.kills===Infinity?'No limit':fmt(f.kills,0),`It deals ${fmt(f.edps,1)} a second; you heal ${fmt(P.regen+f.heal,2)} a second (not counting healing between fights)`)
@@ -646,9 +675,9 @@ function renderFight(){if(!$('fsum'))return;const L=allLv(),f=fight(L,L),P=f.P;
  $('ftab').innerHTML=rows.map(x=>`<tr><td class="nm">${esc(keyName(x.k))} <span class="sm mute">${esc(keyEff(x.k))}</span></td><td class="sm">${TN[tabOf(x.k)]}</td><td class="num">${x.l} / ${x.max}</td>
   <td class="num">${x.mx?'maxed':isFinite(x.cost)?fmt(x.cost,0)+' <span class="sm mute">'+esc(x.cur)+'</span>':esc(x.t==='pet'?'levels by itself':x.cur||'–')}</td>
   <td class="num">${x.mx?'':x.wv>0?'+'+x.wv:'–'}</td><td class="num">${x.mx?'':x.dps>1e-12?pct(x.dps):'–'}</td><td class="num">${x.mx?'':x.tough>1e-12?pct(x.tough):'–'}</td><td class="num">${x.mx?'':x.g>1e-12?'<b>'+pct(x.g)+'</b>':f.ok?'–':''}</td><td><button class="ghost" data-go="${x.k}">Go to it</button></td></tr>`).join('');
- $('fnote').textContent=f.def?`No enemy is typed in, so these are against the wave ${f.dw} Snow King, the first you can't beat yet. Boss waves is how much tougher a Snow King you'd beat on average after one more level, in waves: they come every 5, so +5 is one more boss.`:`Against the enemy you typed in. Boss waves is how much tougher a Snow King you'd beat on average after one more level, in waves: they come every 5, so +5 is one more boss.`}
+ $('fnote').textContent=f.def?`No enemy is typed in, so these are against the wave ${f.dw} Snow King, the first you can't beat yet. Waves is how much deeper a typical run gets after one more level.`:`Against the enemy you typed in. Waves is how much deeper a typical run gets after one more level.`}
 function fightSummary(){const L=allLv(),f=fight(L,L),P=f.P;
- return`COMBAT: you ${OV.combat.map(([k,l])=>`${l} ${fmt(P[k],2)}`).join(', ')}; typed: ${OV.combat.filter(([k])=>S.ov.combat[k]!=null).map(([k])=>k).join(', ')||'none'}\n`+`Highest Snow King beaten on average: wave ${Math.floor(bestWave(L)/5)*5} (boss strength up to wave ${bestWave(L)})
+ return`COMBAT: you ${OV.combat.map(([k,l])=>`${l} ${fmt(P[k],2)}`).join(', ')}; typed: ${OV.combat.filter(([k])=>S.ov.combat[k]!=null).map(([k])=>k).join(', ')||'none'}\n`+`Typical run reaches wave ${bestWave(L)} (1 in 10 stop by ${waveRun(L).lo}, 1 in 10 pass ${waveRun(L).hi}); runs end to: ${Object.entries(waveRun(L).by).map(([k,n])=>k+' '+n+'/'+RUN_N).join(', ')||'nothing'}
 `+(f.ok?`Enemy${f.def?' (wave '+f.dw+' Snow King)':S.fight.label?' ('+S.fight.label+')':''}: `+ENEMY.map(([k,l])=>`${l} ${fmt(f.E[k],2)}`).join(', ')+`\nYour dps ${fmt(f.dps,2)}, its dps ${fmt(f.edps,2)}, kill time ${tm(f.ttk)}, you last ${tm(f.ttd)}, strength ${f.str===Infinity?'unlimited':fmt(f.str,3)}\nBest for fights: `+fightRows().filter(x=>x.g>1e-12).sort((a,b)=>b.g-a.g).slice(0,8).map(x=>`${keyName(x.k)} ${pct(x.g,3)} (${isFinite(x.cost)?fmt(x.cost,0)+' '+x.cur:x.cur})`).join('; '):'No enemy typed.')}
 
 /* ---------- recommended next buy: every buy valued in fight strength (deeper waves are the goal).
@@ -735,8 +764,8 @@ function simPick(W,Rt,rem){const L=allLv(),f0=fight(L,L),m0=coinRate(L,L),o0=ore
  for(const x of cs){if(!(x.v>0))continue;const b=by[x.cur];if(!b||x.s>b.s)by[x.cur]=x}
  let best=null;for(const cur in by){const x=by[cur],need=Math.max(0,x.price-(W[cur]||0)),r=Rt[cur]||0;x.wait=need<=0?0:r>0?need/r:Infinity;if(!best||x.wait<best.wait)best=x}
  return best&&isFinite(best.wait)?best:null}
-/* where you'd stand: deepest Snow King beaten, plus how close the next one is (strength against it, capped below 1) */
-function simStand(){const L=allLv(),bw=bestWave(L),nb=Math.floor(bw/5)*5+5,f=fight(L,L,N=>bossShown(nb,N)),near=Math.min(.999,f.str||0);return{bw,boss:nb-5,nb,near,score:nb-5+5*near}}
+/* where you'd stand: how deep a typical run gets, scored by the average wave runs clear (smoother than the middle one) */
+function simStand(){const r=waveRun(allLv());return{bw:r.med,score:r.mean}}
 function simEnd(){const r=coinRun();return{...simStand(),cpm:r.coins/r.mins}}
 /* one run: optionally buy 'first' as soon as it's affordable, then follow the rule until the plan ends */
 function simRun(first,H,maxSteps=3000){const typed=+C().wave||0,W={sf:coins(),coin:+S.coin.cfg.have||0};ORES.forEach((x,i)=>W[x[3]]=+(S.res.held[i]||[])[1]||0);
@@ -755,17 +784,17 @@ function simRun(first,H,maxSteps=3000){const typed=+C().wave||0,W={sf:coins(),co
 let simBusy=false,simRes=null;
 async function runSim(){if(simBusy)return;simBusy=true;const snap=JSON.stringify(S),list=recList(),H=list.R,st=$('osimst'),btn=document.querySelector('[data-sim]');if(btn)btn.disabled=true;
  const firsts=[...new Set([...list.slice(0,8).map(x=>x.k),...(list.later||[]).slice(0,4).map(x=>x.k)])],res=[],t0=performance.now();
- try{for(let i=0;i<=firsts.length;i++){st.textContent='Simulating '+(i+1)+' of '+(firsts.length+1)+'…';await new Promise(r=>setTimeout(r,0));
+ runN=16;try{for(let i=0;i<=firsts.length;i++){st.textContent='Simulating '+(i+1)+' of '+(firsts.length+1)+'…';await new Promise(r=>setTimeout(r,0));
    try{const r=simRun(i===0?null:firsts[i-1],H);if(r)res.push(r)}finally{S=JSON.parse(snap)}}}
- finally{S=JSON.parse(snap);simBusy=false;if(btn)btn.disabled=false}
+ finally{S=JSON.parse(snap);simBusy=false;runN=RUN_N;if(btn)btn.disabled=false}
  simRes={res,H,ms:performance.now()-t0,at:new Date()};st.textContent='';renderSim()}
 function renderSim(){const el=$('osim');if(!el||!simRes)return;const{res,H,ms,at}=simRes,ownI=res.findIndex(r=>!r.first),own=res[ownI];if(!own){el.innerHTML='';return}
  const selI=res[simRes.sel]?simRes.sel:ownI,sel=res[selI];
  const order=res.map((r,i)=>i).sort((x,y)=>res[y].score-res[x].score||res[y].avg-res[x].avg),top=res[order[0]].score,topA=Math.max(...res.map(r=>r.avg)),nm=r=>r.first?keyName(r.first):'Its own pick: '+(r.log.find(b=>!b.pet)?keyName(r.log.find(b=>!b.pet).k):'nothing');
- const wv=r=>'beats wave '+r.boss+(r.near>0?', '+fmt(r.near*100,0)+'% of the way past wave '+r.nb:'');
+ const wv=r=>'typical run reaches wave '+r.bw;
  el.innerHTML='<p class="sm">Simulated '+dur(H*3600)+' ahead at '+at.toLocaleTimeString()+' in '+fmt(ms/1000,1)+'s: '+res.length+' runs, one following its own rule from the start and one for each buy tried first (the Overview\u2019s top 8 and up to 4 income buys that pay back later). Change anything and run it again to update.</p>'+
  '<div class="scroll"><table class="stack"><thead><tr><th>#</th><th>Buy first</th><th>Where you end up</th><th class="num">Behind the best at the end</th><th class="num">Average over the plan</th><th class="num">Coins a minute then</th><th class="num">Buys made</th><th></th></tr></thead><tbody>'+
- order.map((ri,i)=>{const r=res[ri];return'<tr'+(r.first?'':' style="font-weight:600"')+'><td>'+(i+1)+'</td><td class="nm">'+esc(nm(r))+(r.never?' <span class="sm mute">(not affordable in time)</span>':'')+'</td><td class="sm">'+esc(wv(r))+'</td><td class="num">'+(top-r.score<1e-6?'best':fmt((top-r.score)/5*100,0)+'% of a boss')+'</td><td class="num">'+(topA-r.avg<1e-6?'best':(topA-r.avg)/5*100<.05?'≈ best':'−'+fmt((topA-r.avg)/5*100,1)+'% of a boss')+'</td><td class="num">'+fmt(r.cpm,0)+'</td><td class="num">'+r.buys+(r.capped?'+':'')+'</td><td><button class="ghost" data-simlog="'+ri+'"'+(ri===selI&&simRes.open?' aria-pressed="true"':'')+'>Buying order</button></td></tr>'}).join('')+'</tbody></table></div>'+
+ order.map((ri,i)=>{const r=res[ri];return'<tr'+(r.first?'':' style="font-weight:600"')+'><td>'+(i+1)+'</td><td class="nm">'+esc(nm(r))+(r.never?' <span class="sm mute">(not affordable in time)</span>':'')+'</td><td class="sm">'+esc(wv(r))+'</td><td class="num">'+(top-r.score<.05?'best':fmt(top-r.score,1)+' waves')+'</td><td class="num">'+(topA-r.avg<.05?'best':'−'+fmt(topA-r.avg,1)+' waves')+'</td><td class="num">'+fmt(r.cpm,0)+'</td><td class="num">'+r.buys+(r.capped?'+':'')+'</td><td><button class="ghost" data-simlog="'+ri+'"'+(ri===selI&&simRes.open?' aria-pressed="true"':'')+'>Buying order</button></td></tr>'}).join('')+'</tbody></table></div>'+
  (()=>{const pl=Object.keys(PETS).filter(id=>sel.pets[id]>0).map(id=>ED(id).name+' '+(sel.pet0[id]||'not owned')+' → '+sel.pets[id]);return pl.length?'<p class="sm">Pets by the end of the run shown below, levelling at their expected pace: '+esc(pl.join(', '))+'.</p>':''})()+
  '<details id="osimlog" style="margin-top:10px"'+(simRes.open?' open':'')+'><summary class="sm">Buying order for: '+esc(nm(sel))+' ('+sel.buys+' buys'+(sel.log.length>sel.buys?' and '+(sel.log.length-sel.buys)+' pet level-ups':'')+')</summary><div class="scroll"><table class="stack"><thead><tr><th>#</th><th>When</th><th>Buy</th><th>Paid in</th><th class="num">Cost</th><th class="num">Deepest wave then</th></tr></thead><tbody>'+
  (()=>{let n=0;return sel.log.map(b=>'<tr><td>'+(b.pet?'':++n)+'</td><td>'+(b.t<1/60?'now':'in '+dur(b.t*3600))+'</td><td class="nm">'+(b.pet?esc(ED(b.pet).name)+' levels up to '+b.lvl:esc(keyName(b.k)))+'</td><td class="sm">'+(b.pet?'pet':esc(CURN(b.cur)))+'</td><td class="num">'+(b.pet?'–':fmt(b.price,0))+'</td><td class="num">'+b.wave+'</td></tr>').join('')})()+'</tbody></table></div></details>'}
@@ -811,7 +840,7 @@ function renderCoin(){if(!$('tree'))return;const list=trainList(),L=allLv(),cpm=
 const gainCtx=L=>({L,o0:ore(L,L).perMin,m0:coinRate(L,L),f0:fight(L,L),w0:bestWave(L)});
 function keyGain(k,C0){const L=C0.L,N={...L,[k]:(L[k]||0)+1};return{cg:coinRate(N,L)/C0.m0-1,og:gainOf(ore(N,L).perMin,C0.o0),fg:fScore(k,L,C0.f0),wv:bestWave(N)-C0.w0}}
 const boonGain=(id,C0)=>keyGain('boon:'+id,C0);
-const gainTxt=g=>[g.cg>1e-12?pct(g.cg)+' coins':'',g.og>1e-12?pct(g.og)+' ore':'',g.fg>1e-12?pct(g.fg)+' fight strength'+(g.wv>0?` (+${g.wv} boss waves)`:''):''].filter(Boolean).join(', ');
+const gainTxt=g=>[g.cg>1e-12?pct(g.cg)+' coins':'',g.og>1e-12?pct(g.og)+' ore':'',g.fg>1e-12?pct(g.fg)+' fight strength'+(g.wv>0?` (+${g.wv} waves)`:''):''].filter(Boolean).join(', ');
 function renderBoon(){if(!$('blist'))return;const L=allLv(),C0=gainCtx(L),B=S.boon,goal=B.goal,lv=id=>L['boon:'+id],G={};
  {const bw=Math.max(0,Math.floor((waveNow()-1)/5)),gu=S.res.lv.boon||0,have=BOONS.reduce((a,b)=>a+(B.lv[b.id]||0),0);
   $('bcount').innerHTML=`<b>Boon picks earned: about ${bw+gu}</b>: one for each boss wave you've cleared once (${bw}, up to wave ${waveNow()}${waveTyped()?'':', estimated'}) plus ${gu} from the Gem Bar upgrade Unlock a Boon. You have ${have} boon level${have===1?'':'s'} entered.`}
