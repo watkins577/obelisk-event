@@ -432,10 +432,10 @@ ${ovSection('coin','Game stats',`The game's coin % is your total coin income aga
 <div id="v-over"${C().tab==='over'?'':' hidden'}>
 <section class="band"><div class="wrap">
  <h1>What should you buy next?</h1>
- <p class="mute" style="margin:6px 0 0">Deeper waves are the goal, so every buy is valued in fight strength. An income upgrade is worth the extra fight strength its income will buy over the plan (the next day, unless you change it below). Each buy is then ranked by that worth per hour of the income it costs, so snowflakes, bars and coins can be compared.</p>
+ <p class="mute" style="margin:6px 0 0">Deeper waves are the goal, so every buy is valued in fight strength. An income upgrade pays for itself once the fight strength its extra income buys overtakes what its price would have bought; if that happens within the plan (the next day, unless you change it below), buy it first, since the earlier it's bought the more it earns. Fight upgrades follow, ranked by fight strength per hour of the income they cost, so snowflakes, bars and coins can be compared.</p>
  <div class="best" id="orec" style="margin-top:18px;padding:18px"></div>
  <h2 style="margin-top:24px">Next buys, best first</h2>
- <div class="scroll"><table class="stack"><thead><tr><th>#</th><th>Buy</th><th>Paid in</th><th class="num">Cost</th><th class="num">Gives</th><th class="num">Worth</th><th class="num">Income it costs</th><th class="num">Ready</th><th></th></tr></thead><tbody id="olist"></tbody></table></div>
+ <div class="scroll"><table class="stack"><thead><tr><th>#</th><th>Buy</th><th>Paid in</th><th class="num">Cost</th><th class="num">Gives</th><th class="num">Worth</th><th class="num">Pays for itself</th><th class="num">Income it costs</th><th class="num">Ready</th><th></th></tr></thead><tbody id="olist"></tbody></table></div>
  <p class="sm mute" id="orecnote"></p>
  <div class="grid" id="oset" style="margin-top:10px"></div>
  <p class="sm mute"><b>Worth</b> is the fight strength a buy adds by the end of the plan, against the enemy on the Combat tab. For an income upgrade, the page plays out buying the best fight upgrades in that currency with and without the extra income, and counts the difference. A short plan favours quick wins; a long one finds that you max most fight upgrades anyway, so extra income adds little. Bars use what you hold on the Resources tab.</p>
@@ -658,10 +658,11 @@ function recList(){const L=allLv(),C0=gainCtx(L),o=ore(L,L),lt=left(),end=isFini
  /* for each currency: buy its fight upgrades greedily (best gain per price) as a budget allows, recording spend against total fight strength */
  const cbk=new Set(cbKeys()),price=(k,l)=>{const[t,id]=k.split(":");return t==="snow"?extPrice(ED(id),l):t==="res"?refPrice(RD(id),l):t==="coin"?tPrice(TD(id),l):NaN};
  const pow=X=>{const f=fight(X,L);return f.ttd===Infinity?1e3+1/Math.max(f.ttk,1e-6):f.str};
- const curves={};const curve=cur=>{if(curves[cur])return curves[cur];const keys=[...new Set(c.filter(x=>x.cur===cur&&cbk.has(x.k)).map(x=>x.k))],B=(HAVE[cur]||0)+(RATE[cur]||0)*R;
+ const Hc=Math.min(end,168),Bat=(cur,h)=>(HAVE[cur]||0)+(RATE[cur]||0)*h;
+ const curves={};const curve=cur=>{if(curves[cur])return curves[cur];const keys=[...new Set(c.filter(x=>x.cur===cur&&cbk.has(x.k)).map(x=>x.k))],B=Bat(cur,R),Bm=Bat(cur,Math.max(R,Hc));
   let X={...L},spent=0,p0=pow(X),p=p0;const pts=[[0,0]];
-  for(let n=0;n<400&&keys.length;n++){let best=null;for(const k of keys){const l=X[k]||0;if(l>=keyMax(k))continue;const pr=price(k,l);if(!(pr>0))continue;const N={...X,[k]:l+1},q=pow(N),g=q/p-1;if(g>0&&(!best||g/pr>best.v))best={k,pr,N,q,v:g/pr}}
-   if(!best||spent+best.pr>B*2)break;spent+=best.pr;X=best.N;p=best.q;pts.push([spent,p/p0-1])}
+  for(let n=0;n<800&&keys.length;n++){let best=null;for(const k of keys){const l=X[k]||0;if(l>=keyMax(k))continue;const pr=price(k,l);if(!(pr>0))continue;const N={...X,[k]:l+1},q=pow(N),g=q/p-1;if(g>0&&(!best||g/pr>best.v))best={k,pr,N,q,v:g/pr}}
+   if(!best||spent+best.pr>Bm*1.5)break;spent+=best.pr;X=best.N;p=best.q;pts.push([spent,p/p0-1])}
   return curves[cur]={pts,B}};
  const F=(cur,b)=>{const{pts}=curve(cur);let i=0;while(i<pts.length-1&&pts[i+1][0]<=b)i++;const a=pts[i],z=pts[i+1];return z?a[1]+(z[1]-a[1])*(b-a[0])/(z[0]-a[0]):a[1]};
  const dF=(cur,g,rem)=>{if(!(g>0)||!(RATE[cur]>0))return 0;const{B}=curve(cur);return Math.max(0,F(cur,B+RATE[cur]*rem*g)-F(cur,B))};
@@ -669,20 +670,32 @@ function recList(){const L=allLv(),C0=gainCtx(L),o=ore(L,L),lt=left(),end=isFini
   if(x.cur==='gem')x.ready=0; /* Gem Bars are bought with real money: valued as if bought now, ranked per bar */
   const rem=isFinite(x.ready)?Math.max(0,R-x.ready):0,g=x.g;
   x.extra=dF('sf',g.sg,rem)+Object.keys(BARS).filter(b=>b!=='gem').reduce((a,b)=>a+dF(b,g.og,rem),0)+dF('coin',g.cg,rem);x.V=g.fg+x.extra;x.score=isFinite(x.T)&&x.T>0?x.V/x.T:0});
- const out=c.filter(x=>x.score>0).sort((a,b)=>b.score-a.score);out.missing=Object.keys(RATE).filter(k=>k!=='gem'&&!(RATE[k]>0)&&c.some(x=>x.cur===k)&&!ORES.some((x,i)=>x[3]===k&&i>=unl()));
+ /* income buys: when does the fight strength its extra income buys overtake the fight strength its price would have bought? */
+ const dFh=(cur,g,rem,h)=>!(g>0)||!(RATE[cur]>0)?0:Math.max(0,F(cur,Bat(cur,h)+RATE[cur]*rem*g)-F(cur,Bat(cur,h)));
+ const extraAt=(x,h)=>{const rem=Math.max(0,h-x.ready),g=x.g;return dFh('sf',g.sg,rem,h)+Object.keys(BARS).filter(b=>b!=='gem').reduce((a,b)=>a+dFh(b,g.og,rem,h),0)+dFh('coin',g.cg,rem,h)};
+ const lost=(x,h)=>{const b=Bat(x.cur,h);return Math.max(0,F(x.cur,b)-F(x.cur,Math.max(0,b-x.cost)))};
+ const GRID=[.5,1,2,3,4,6,8,10,12,15,18,21,24,30,36,42,48,60,72,84,96,120,144,168];
+ c.forEach(x=>{x.econ=x.cur!=='gem'&&(x.g.cg>1e-12||x.g.og>1e-12||x.g.sg>1e-12);x.pay=Infinity;if(!x.econ||!isFinite(x.ready))return;
+  for(const h of GRID){if(h>Hc)break;if(h<=x.ready)continue;if(x.g.fg+extraAt(x,h)-lost(x,h)>1e-9){x.pay=h;break}}});
+ /* income buys that pay for themselves within the plan come first (soonest first: the earlier, the more they earn);
+    then fight buys by fight strength per hour of income */
+ const early=x=>x.econ&&x.pay<=R,fpt=x=>isFinite(x.T)&&x.T>0?x.g.fg/x.T:0;
+ const out=c.filter(x=>x.cur!=='gem'&&(early(x)||fpt(x)>0)).sort((a,b)=>(early(b)-early(a))||(early(a)?a.pay-b.pay||b.score-a.score:fpt(b)-fpt(a)));
+ out.later=c.filter(x=>x.econ&&!early(x)&&isFinite(x.T)).sort((a,b)=>a.pay-b.pay);out.missing=Object.keys(RATE).filter(k=>k!=='gem'&&!(RATE[k]>0)&&c.some(x=>x.cur===k)&&!ORES.some((x,i)=>x[3]===k&&i>=unl()));
  out.gem=c.filter(x=>x.cur==='gem'&&x.V>1e-12&&x.cost>0).map(x=>({...x,per:x.V/x.cost})).sort((a,b)=>b.per-a.per);out.R=R;return out}
 const recGives=g=>[g.sg>1e-12?pct(g.sg)+' '+w(1)+' income':'',gainTxt(g)].filter(Boolean).join(', ');
+const payTxt=x=>!x.econ?'–':isFinite(x.pay)?'after '+dur(x.pay*3600):'over a week';
 function renderRec(){if(!$('orec'))return;const list=recList(),go=k=>`<button class="ghost" data-go="${k}">Go to it</button>`,rd=x=>x.have>=x.cost?'Now':isFinite(x.ready)?'in '+dur(x.ready*3600):'–';
  const b=list[0];
  $('orec').innerHTML=b?`<div class="sm"><b>Recommended next buy</b></div><div class="big">${esc(keyName(b.k))}</div><div>${esc(recGives(b.g)||'no direct gain')}</div>
-  <div class="sm">Costs ${fmt(b.cost,0)} ${esc(CURN(b.cur))}, about ${dur(b.T*3600)} of that income. Ready ${rd(b).toLowerCase()}.</div>
+  <div class="sm">Costs ${fmt(b.cost,0)} ${esc(CURN(b.cur))}, about ${dur(b.T*3600)} of that income. Ready ${rd(b).toLowerCase()}.${b.econ&&isFinite(b.pay)?` Its extra income buys more fight strength than its price would have after about ${dur(b.pay*3600)}, so buy it before fight upgrades.`:''}</div>
   <div class="sm">Worth about ${pct(b.V)} fight strength over the plan${b.extra>1e-9&&b.g.fg>1e-12?`: ${pct(b.g.fg)} straight away and ${pct(b.extra)} from the extra income it brings`:b.extra>1e-9?', all from the extra income it brings':''}.</div><div style="margin-top:8px">${go(b.k)}</div>`
   :`<div class="sm"><b>Recommended next buy</b></div><div class="big">Nothing yet</div><div class="sm">Nothing found with an income rate to measure it against.</div>`;
  $('olist').innerHTML=list.slice(0,12).map((x,i)=>`<tr><td>${i+1}</td><td class="nm">${esc(keyName(x.k))}</td><td class="sm">${esc(CURN(x.cur))}</td><td class="num">${fmt(x.cost,0)}</td><td class="num sm">${esc(recGives(x.g)||'–')}</td>
-  <td class="num"><b>${pct(x.V)}</b></td><td class="num">${dur(x.T*3600)}</td><td class="num">${rd(x)}</td><td>${go(x.k)}</td></tr>`).join('');
+  <td class="num"><b>${pct(x.V)}</b></td><td class="num">${payTxt(x)}</td><td class="num">${dur(x.T*3600)}</td><td class="num">${rd(x)}</td><td>${go(x.k)}</td></tr>`).join('');
  $('ogem').innerHTML=list.gem.map((x,i)=>`<tr><td>${i+1}</td><td class="nm">${esc(RD(x.k.slice(4)).name)}</td><td class="num">${fmt(x.cost,0)}</td><td class="num sm">${esc(recGives(x.g)||'–')}</td><td class="num"><b>${pct(x.V)}</b></td><td class="num">${pct(x.per*10)}</td><td>${go(x.k)}</td></tr>`).join('')||'<tr><td colspan="7" class="mute">Nothing left to buy with Gem Bars that the calculator can value.</td></tr>';
  const cp=cpmUse();
- $('orecnote').textContent=`${list.missing.length?'Left out, with no income rate to measure against: '+list.missing.map(CURN).join(', ')+'. ':''}Christmas Coins: ${+S.coin.cfg.cpm>0?fmt(cp,0)+' a minute (typed)':(r=>`about ${fmt(cp,0)} a minute: a run to wave ${r.n*5} gives about ${fmt(r.coins,0)} (14 small mobs and a boss every 5 waves, at your ${fmt(r.m*100,0)}% coin bonus) and takes ${dur(r.mins*60)}${+S.coin.cfg.run>0?"":` at a ${fmt(cbVal("atime",allLv()),2)}s attack time`}`)(coinRun())}. Planning over ${dur(list.R*3600)}.`;
+ $('orecnote').textContent=`${list.later.length?'Income buys that pay for themselves only after your plan: '+list.later.slice(0,6).map(x=>keyName(x.k)+' ('+payTxt(x)+')').join(', ')+'. ':''}${list.missing.length?'Left out, with no income rate to measure against: '+list.missing.map(CURN).join(', ')+'. ':''}Christmas Coins: ${+S.coin.cfg.cpm>0?fmt(cp,0)+' a minute (typed)':(r=>`about ${fmt(cp,0)} a minute: a run to wave ${r.n*5} gives about ${fmt(r.coins,0)} (14 small mobs and a boss every 5 waves, at your ${fmt(r.m*100,0)}% coin bonus) and takes ${dur(r.mins*60)}${+S.coin.cfg.run>0?"":` at a ${fmt(cbVal("atime",allLv()),2)}s attack time`}`)(coinRun())}. Planning over ${dur(list.R*3600)}.`;
  $('oset').innerHTML=`<label>Plan over<select data-set="c:hz">${[[6,'The next 6 hours'],[24,'The next day'],[72,'The next 3 days'],[168,'The next week'],[0,'Until the event ends']].map(([v,t])=>`<option value="${v}"${+C().hz===v?' selected':''}>${t}</option>`).join('')}</select></label>`+[['cc','have','Christmas Coins you have'],['cc','mobB','Coins per small mob before your coin bonus (about 5)'],['cc','run','Minutes for a full run (blank = from your timed run)'],['cc','cpm','Christmas Coins per minute (blank = estimate)']]
   .map(([g,k,l])=>`<label>${esc(l)}<input type="number" min="0" step="any" data-set="${g}:${k}" value="${esc(setObj(g)[k]||'')}" placeholder="${k==='mobB'?5:0}"></label>`).join('')}
 
