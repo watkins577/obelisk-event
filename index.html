@@ -165,7 +165,8 @@ const CB_FX=[['snow:atk','atk',2],['res:gatk','atk',5],['res:batk','atk',1],['re
  ['coin:foot','dodge',1],['coin:qstep','dodge',.5],['boon:frost','dodge',4],['coin:keen','acc',1],['coin:qstep','acc',.5],
  ['res:gls','lsc',.3],['coin:blood','lsc',.3],['coin:leech','lsa',.5],
  ['coin:shred','earm',-1],['boon:rune','earm',-2],['coin:weary','eatk',-1],['coin:psap','eatk',-1],['boon:rune','eatk',-1],['coin:ice','ecd',-.05],['coin:psap','ecd',-.02],['coin:leech','etime',.02]];
-const CB_BASE={hp:100,atk:5,atime:2,crit:0,cd:1.5,arm:0,regen:0,dodge:0,acc:0,lsc:0,lsa:0}; /* guesses until you type your stats */
+/* starting values, fitted to a stats screen at known levels: every stat matched, and attack time came out at (2s − 0.61s off) ÷ (1 + 0.4 attack speed) = 0.99s */
+const CB_BASE={hp:90,atk:8,atime:2,crit:10,cd:2,arm:2,regen:0,dodge:5,acc:0,lsc:0,lsa:10};
 const ENEMY=[['hp','Max health'],['atk','Attack damage'],['arm','Armor'],['acc','Accuracy %'],['dodge','Dodge %'],['crit','Crit chance %'],['cd','Crit damage ×'],['regen','Health regen /s'],['time','Attack time (s)'],['coins','Coins dropped']];
 const BD=id=>BOONS.find(b=>b.id===id), SD=id=>SNOW.find(d=>d.id===id), ED=id=>EXT.find(e=>e.id===id), RD=id=>REF.find(r=>r.id===id), TD=id=>TRAIN.find(t=>t.id===id);
 const snowPrice=(d,l)=>l>=d.max?NaN:Math.round(d.base*d.ratio**l), extPrice=(e,l)=>l>=e.max?NaN:Math.round(e.base*1.4**l);
@@ -428,7 +429,7 @@ ${ovSection('coin','Game stats',`The game's coin % is your total coin income aga
  <div class="scroll"><table class="stack"><thead><tr><th>Upgrade</th><th>On tab</th><th class="num">Level</th><th class="num">Next cost</th><th class="num">Damage</th><th class="num">Lasting</th><th class="num">Fight strength</th><th></th></tr></thead><tbody id="ftab"></tbody></table></div>
  <p class="sm mute"><b>Fight strength</b> is how long you last divided by how long a kill takes: above 1 you win. Once nothing can beat you, it ranks by faster kills instead. The wiki gives no combat formulas, so armor is taken off each hit before crits (as with the Obelisk), hit chance is 100% minus (dodge − accuracy), and attack speed divides attack time. The Snowball isn't counted.</p>
 </div></section>
-${ovSection('combat','Your combat stats',`Type your stats from the game's stats screen. Leave one blank to use the worked-out value, which starts from a guess until you type it.`)}
+${ovSection('combat','Your combat stats',`Type a stat only if the game's stats screen shows something different from what your levels give.`)}
 </div>
 <section class="band"><div class="wrap">
  <h2>Export and import</h2>
@@ -654,7 +655,7 @@ function renderOv(){for(const tab of['snow','res','coin','combat']){if(!$('ov-'+
  const L=allLv(),B=S.ov.res.T!=null?S.ov.res.T*(1+oreSum('rate',L)/100)+oreSum('time',L):10;
  $('ovnote-res').textContent=`Spawn time = (base − seconds off) ÷ (1 + spawn rate %). The base works out at ${fmt(B,2)}s${S.ov.res.T!=null?' from the spawn time you typed':''}.`;
  $('ovnote-coin').textContent='';
- $('ovnote-combat').textContent=Object.keys(S.ov.combat).some(k=>S.ov.combat[k]!=null)?'Stats you typed move with later buys, like the other tabs.':'The starting values here are guesses (100 health, 5 attack, 2s attack time, 1.5× crit damage), so type what your stats screen shows.'}
+ $('ovnote-combat').textContent=Object.keys(S.ov.combat).some(k=>S.ov.combat[k]!=null)?'Stats you typed move with later buys, like the other tabs.':'Starting values (90 health, 8 attack, 2s attack time, 10% crit, 2× crit damage, 2 armor, 5% dodge, 10% lifesteal amount) were fitted to a real stats screen, so your levels should give what the game shows.'}
 
 /* ---------- saving: the page itself is the record ---------- */
 let art=null,timer=null;
