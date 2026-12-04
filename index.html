@@ -167,7 +167,7 @@ const CB_FX=[['snow:atk','atk',2],['res:gatk','atk',5],['res:batk','atk',1],['re
  ['coin:foot','dodge',1],['coin:qstep','dodge',.5],['boon:frost','dodge',4],['coin:keen','acc',1],['coin:qstep','acc',.5],
  ['res:gls','lsc',.3],['coin:blood','lsc',.3],['coin:leech','lsa',.5],
  ['coin:shred','earm',-1],['boon:rune','earm',-2],['coin:weary','eatk',-1],['coin:psap','eatk',-1],['boon:rune','eatk',-1],['coin:ice','ecd',-.05],['coin:psap','ecd',-.02],['coin:leech','etime',.02]];
-/* starting values, fitted to a stats screen at known levels: every stat matched, and attack time came out at (2s − 0.61s off) ÷ (1 + 0.4 attack speed) = 0.99s */
+/* starting values, fitted to a stats screen at known levels: every stat matched, and attack time is plain seconds off: each 0.01 attack speed is 0.01s off. Fits both stats-screen readings: 2s − 0.4 − 0.61s = 0.99s and 2s − 0.4 − 1.18s = 0.42s */
 const CB_BASE={hp:90,atk:8,atime:2,crit:10,cd:2,arm:2,regen:0,dodge:5,acc:0,lsc:0,lsa:10};
 /* Snow King boss, before your cuts to enemy stats: fits all 9 bosses you read (waves 10–55) exactly once Weary Enemies, Power Sap,
    Armor Shred, Ice Plating and Gingerbread Leech are taken off; coins go 113, 151, 189 (+38 every 25 waves, steps taken at 26 and 51) */
@@ -468,7 +468,7 @@ ${ovSection('coin','Game stats',`The game's coin % is your total coin income aga
  <h2>Upgrades that help in fights</h2>
  <p class="sm mute" style="margin-top:0" id="fnote"></p>
  <div class="scroll"><table class="stack"><thead><tr><th>Upgrade</th><th>On tab</th><th class="num">Level</th><th class="num">Next cost</th><th class="num">Boss waves</th><th class="num">Damage</th><th class="num">Lasting</th><th class="num">Fight strength</th><th></th></tr></thead><tbody id="ftab"></tbody></table></div>
- <p class="sm mute"><b>Fight strength</b> is how long you last divided by how long a kill takes: above 1 you win. Once nothing can beat you, it ranks by faster kills instead. The wiki gives no combat formulas, so armor is taken off each hit before crits (as with the Obelisk), hit chance is 100% minus (dodge − accuracy), and attack speed divides attack time. The Snowball isn't counted.</p>
+ <p class="sm mute"><b>Fight strength</b> is how long you last divided by how long a kill takes: above 1 you win. Once nothing can beat you, it ranks by faster kills instead. The wiki gives no combat formulas, so armor is taken off each hit before crits (as with the Obelisk), hit chance is 100% minus (dodge − accuracy), and attack speed takes seconds straight off attack time (+0.02 attack speed is −0.02s). The Snowball isn't counted.</p>
 </div></section>
 ${ovSection('combat','Your combat stats',`Type a stat only if the game's stats screen shows something different from what your levels give.`)}
 </div>
@@ -581,11 +581,11 @@ function sample(k){const r=S.res,per=ore(allLv()).perMin;
 
 /* ---------- combat model: your stats against the enemy you type in. The wiki has no combat formulas, so these are assumptions:
    armor takes its value off each hit before crits (the wiki's rule for the Obelisk); hit chance = 100% − (dodge − accuracy);
-   attack time = (base − seconds off) ÷ (1 + attack speed), never under the game's 0.4s cap; lifesteal heals amount% of a hit, chance% of the time ---------- */
+   attack time = base − seconds off − attack speed, never under the game's 0.4s cap; lifesteal heals amount% of a hit, chance% of the time ---------- */
 const cbSum=(k,L)=>CB_FX.reduce((a,[key,kk,per])=>a+(kk===k?per*(L[key]||0):0),0);
-function cbCalc(k,L){if(k==='atime')return Math.max(.4,(CB_BASE.atime+cbSum('atime',L))/(1+cbSum('aspd',L)));return CB_BASE[k]+cbSum(k,L)}
+function cbCalc(k,L){if(k==='atime')return Math.max(.4,CB_BASE.atime+cbSum('atime',L)-cbSum('aspd',L));return CB_BASE[k]+cbSum(k,L)}
 function cbVal(k,L,L0=allLv()){const o=S.ov.combat[k];if(o==null)return cbCalc(k,L);
- if(k==='atime'){const B=o*(1+cbSum('aspd',L0))-cbSum('atime',L0);return Math.max(.4,(B+cbSum('atime',L))/(1+cbSum('aspd',L)))}
+ if(k==='atime'){const B=o+cbSum('aspd',L0)-cbSum('atime',L0);return Math.max(.4,B+cbSum('atime',L)-cbSum('aspd',L))}
  return o+cbCalc(k,L)-cbCalc(k,L0)}
 /* the enemy's screen already shows your cuts to its stats, so later buys move it from there */
 function enemyAt(L,L0=allLv()){const e=S.fight.enemy,d=k=>cbSum(k,L)-cbSum(k,L0),n=(k,v)=>e[k]==null?v:+e[k];
