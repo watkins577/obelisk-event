@@ -167,6 +167,9 @@ const CB_FX=[['snow:atk','atk',2],['res:gatk','atk',5],['res:batk','atk',1],['re
  ['coin:shred','earm',-1],['boon:rune','earm',-2],['coin:weary','eatk',-1],['coin:psap','eatk',-1],['boon:rune','eatk',-1],['coin:ice','ecd',-.05],['coin:psap','ecd',-.02],['coin:leech','etime',.02]];
 /* starting values, fitted to a stats screen at known levels: every stat matched, and attack time came out at (2s − 0.61s off) ÷ (1 + 0.4 attack speed) = 0.99s */
 const CB_BASE={hp:90,atk:8,atime:2,crit:10,cd:2,arm:2,regen:0,dodge:5,acc:0,lsc:0,lsa:10};
+/* Snow King boss, before your cuts to enemy stats: fits all 9 bosses you read (waves 10–55) exactly once Weary Enemies, Power Sap,
+   Armor Shred, Ice Plating and Gingerbread Leech are taken off; coins go 113, 151, 189 (+38 every 25 waves, steps taken at 26 and 51) */
+const BOSS=w=>({hp:36*w+84,atk:1.6*w+6,arm:Math.floor((w+15)/4),acc:10,dodge:5,crit:10,cd:2.5,regen:0,time:1.2,coins:113+38*Math.floor((w-1)/25)});
 const ENEMY=[['hp','Max health'],['atk','Attack damage'],['arm','Armor'],['acc','Accuracy %'],['dodge','Dodge %'],['crit','Crit chance %'],['cd','Crit damage ×'],['regen','Health regen /s'],['time','Attack time (s)'],['coins','Coins dropped']];
 const BD=id=>BOONS.find(b=>b.id===id), SD=id=>SNOW.find(d=>d.id===id), ED=id=>EXT.find(e=>e.id===id), RD=id=>REF.find(r=>r.id===id), TD=id=>TRAIN.find(t=>t.id===id);
 const snowPrice=(d,l)=>l>=d.max?NaN:Math.round(d.base*d.ratio**l), extPrice=(e,l)=>l>=e.max?NaN:Math.round(e.base*1.4**l);
@@ -420,13 +423,14 @@ ${ovSection('coin','Game stats',`The game's coin % is your total coin income aga
 </div></section>
 <section class="band" style="padding-top:0"><div class="wrap">
  <h2>The enemy</h2>
- <p class="sm mute" style="margin-top:0">Type what its stats screen shows. Your upgrades that lower enemy stats are already counted there, so after you press Bought on one, these move to match.</p>
+ <p class="sm mute" style="margin-top:0">Type what its stats screen shows, or fill in the Snow King boss for any wave from the pattern in your boss readings. Your upgrades that lower enemy stats are already counted on the stats screen, so after you press Bought on one, these move to match. With nothing typed, the first Snow King you can't beat is used.</p>
+ <div class="skins" style="margin-bottom:10px"><label class="skin">Snow King at wave<input type="number" min="1" step="1" id="bossW" style="width:6em"></label><button class="ghost" data-boss="1">Fill in its stats</button><button class="ghost" data-boss="clear">Clear enemy</button></div>
  <div class="grid"><label>Which enemy (optional)<input data-en="label" placeholder="e.g. Wave 87 Snowman"></label>${ENEMY.map(([k,l])=>`<label>${esc(l)}<input type="number" min="0" step="any" data-en="${k}"></label>`).join('')}</div>
 </div></section>
 <section class="band" style="padding-top:0"><div class="wrap">
  <h2>Upgrades that help in fights</h2>
  <p class="sm mute" style="margin-top:0" id="fnote"></p>
- <div class="scroll"><table class="stack"><thead><tr><th>Upgrade</th><th>On tab</th><th class="num">Level</th><th class="num">Next cost</th><th class="num">Damage</th><th class="num">Lasting</th><th class="num">Fight strength</th><th></th></tr></thead><tbody id="ftab"></tbody></table></div>
+ <div class="scroll"><table class="stack"><thead><tr><th>Upgrade</th><th>On tab</th><th class="num">Level</th><th class="num">Next cost</th><th class="num">Boss waves</th><th class="num">Damage</th><th class="num">Lasting</th><th class="num">Fight strength</th><th></th></tr></thead><tbody id="ftab"></tbody></table></div>
  <p class="sm mute"><b>Fight strength</b> is how long you last divided by how long a kill takes: above 1 you win. Once nothing can beat you, it ranks by faster kills instead. The wiki gives no combat formulas, so armor is taken off each hit before crits (as with the Obelisk), hit chance is 100% minus (dodge − accuracy), and attack speed divides attack time. The Snowball isn't counted.</p>
 </div></section>
 ${ovSection('combat','Your combat stats',`Type a stat only if the game's stats screen shows something different from what your levels give.`)}
@@ -548,37 +552,44 @@ function cbVal(k,L,L0=allLv()){const o=S.ov.combat[k];if(o==null)return cbCalc(k
 function enemyAt(L,L0=allLv()){const e=S.fight.enemy,d=k=>cbSum(k,L)-cbSum(k,L0),n=(k,v)=>e[k]==null?v:+e[k];
  return{hp:n('hp',0),atk:Math.max(0,n('atk',0)+d('eatk')),arm:Math.max(0,n('arm',0)+d('earm')),acc:n('acc',0),dodge:n('dodge',0),crit:n('crit',0),cd:Math.max(1,n('cd',1.5)+d('ecd')),regen:n('regen',0),time:Math.max(.05,n('time',0)+d('etime')),coins:n('coins',0)}}
 const enemySet=()=>{const e=S.fight.enemy;return e.hp>0&&e.atk!=null&&e.time>0};
-function fight(L,L0=allLv()){const E=enemyAt(L,L0),P=Object.fromEntries(OV.combat.map(([k])=>[k,cbVal(k,L,L0)]));
+const bossShown=(w,L)=>{const b=BOSS(w);return{...b,atk:Math.max(0,b.atk+cbSum('eatk',L)),arm:Math.max(0,b.arm+cbSum('earm',L)),cd:Math.max(1,b.cd+cbSum('ecd',L)),time:Math.max(.05,b.time+cbSum('etime',L))}};
+/* highest wave whose Snow King you beat one on one (fight strength only falls as waves rise) */
+function bestWave(L){let lo=0,hi=2000;while(lo<hi){const m=Math.ceil((lo+hi)/2);if(fight(L,L,N=>bossShown(m,N)).str>=1)lo=m;else hi=m-1}return lo}
+/* with no enemy typed, the fight is against the first Snow King you can't beat yet */
+function fight(L,L0=allLv(),ef){const def=!ef&&!enemySet(),dw=def?bestWave(L0)+1:0,E=ef?ef(L):def?bossShown(dw,L):enemyAt(L,L0),P=Object.fromEntries(OV.combat.map(([k])=>[k,cbVal(k,L,L0)]));
  const hit=clamp01(1-(E.dodge-P.acc)/100),per=Math.max(0,P.atk-E.arm)*(1+clamp01(P.crit/100)*(Math.max(1,P.cd)-1)),pT=Math.max(.4,P.atime);
  const dps=hit*per/pT,heal=dps*clamp01(P.lsc/100)*Math.max(0,P.lsa)/100;
  const eHit=clamp01(1-(P.dodge-E.acc)/100),eper=Math.max(0,E.atk-P.arm)*(1+clamp01(E.crit/100)*(E.cd-1)),edps=eHit*eper/E.time;
  const pNet=dps-E.regen,eNet=edps-P.regen-heal,ttk=pNet>0?E.hp/pNet:Infinity,ttd=eNet>0?P.hp/eNet:Infinity;
- return{P,E,hit,eHit,per,dps,heal,edps,ttk,ttd,str:ttk===Infinity?0:ttd===Infinity?Infinity:ttd/ttk,kills:ttk===Infinity?0:ttd===Infinity?Infinity:Math.floor(ttd/ttk),cpm:E.coins>0&&isFinite(ttk)?E.coins*60/ttk:0,ok:enemySet()}}
+ return{P,E,hit,eHit,per,dps,heal,edps,ttk,ttd,str:ttk===Infinity?0:ttd===Infinity?Infinity:ttd/ttk,kills:ttk===Infinity?0:ttd===Infinity?Infinity:Math.floor(ttd/ttk),cpm:E.coins>0&&isFinite(ttk)?E.coins*60/ttk:0,ok:true,def,dw}}
 /* fight strength = how long you last ÷ how long a kill takes; once you can't lose, faster kills are what count */
 function fScore(k,L,f0){if(!f0.ok)return 0;const f1=fight({...L,[k]:(L[k]||0)+1},L);
  if(f0.ttd===Infinity||f1.ttd===Infinity&&f0.ttk===Infinity)return gainOf(1/f1.ttk,1/f0.ttk);if(f1.str===Infinity)return BIG;return gainOf(f1.str,f0.str)}
-const cpmUse=()=>+S.coin.cfg.cpm>0?+S.coin.cfg.cpm:fight(allLv(),allLv()).cpm;
+const cpmUse=()=>+S.coin.cfg.cpm>0?+S.coin.cfg.cpm:enemySet()?fight(allLv(),allLv()).cpm:0;
 const CUR={sf:()=>w(2),snow:()=>w(2),res:k=>BARS[RD(k.split(':')[1]).bar],coin:()=>'Christmas Coins'};
 function cbKeys(){return[...new Set(CB_FX.map(f=>f[0]))]}
-function fightRows(){const L=allLv(),f0=fight(L,L);return cbKeys().filter(k=>!(k.startsWith('coin:')&&tLocked(TD(k.slice(5))))).map(k=>{const t=k.split(':')[0],l=L[k]||0,max=keyMax(k),mx=l>=max,off=t==='pet'&&!l;
+function fightRows(){const L=allLv(),f0=fight(L,L);fightRows.w0=null;return cbKeys().filter(k=>!(k.startsWith('coin:')&&tLocked(TD(k.slice(5))))).map(k=>{const t=k.split(':')[0],l=L[k]||0,max=keyMax(k),mx=l>=max,off=t==='pet'&&!l;
  const g=mx||!f0.ok?0:fScore(k,L,f0),f1=mx||!f0.ok?null:fight({...L,[k]:l+1},L),cost=priceOf(k);
- return{k,t,l,max,mx,g,cost,dps:f1?gainOf(f1.dps,f0.dps):0,tough:f1&&isFinite(f0.ttd)?(isFinite(f1.ttd)?f1.ttd/f0.ttd-1:BIG):0,cur:CUR[t]?CUR[t](k):t==='boon'?'boon pick':''}})}
+ const w0=fightRows.w0??(fightRows.w0=bestWave(L));
+ return{k,t,l,max,mx,g,cost,wv:mx?0:bestWave({...L,[k]:l+1})-w0,dps:f1?gainOf(f1.dps,f0.dps):0,tough:f1&&isFinite(f0.ttd)?(isFinite(f1.ttd)?f1.ttd/f0.ttd-1:BIG):0,cur:CUR[t]?CUR[t](k):t==='boon'?'boon pick':''}})}
 const tm=x=>x===Infinity?'never':dur(x);
 function renderFight(){if(!$('fsum'))return;const L=allLv(),f=fight(L,L),P=f.P;
  document.querySelectorAll('[data-en]').forEach(i=>{if(document.activeElement!==i)i.value=i.dataset.en==='label'?S.fight.label:S.fight.enemy[i.dataset.en]??''});
  const card=(t,b,sm='')=>`<div class="card"><div class="sm"><b>${t}</b></div><div class="big">${b}</div><div class="sm">${sm}</div></div>`;
- $('fsum').innerHTML=!f.ok?`<div class="card"><div class="sm"><b>No enemy yet</b></div><div class="sm">Type an enemy's health, attack damage and attack time below (more if you can) to see how the fight goes.</div></div>`+card('Your damage per second',fmt(f.dps,1),`${fmt(f.per,1)} a hit on average every ${fmt(P.atime,2)}s`)
+ const bw=bestWave(L);
+ $('fsum').innerHTML=card('Highest Snow King you beat',bw>=2000?'Every wave':'Wave '+bw,`One on one, from full health. Wave ${bw+1}'s has ${fmt(BOSS(bw+1).hp,0)} health and hits for ${fmt(bossShown(bw+1,L).atk,0)} after your cuts.`)+(!f.ok?`<div class="card"><div class="sm"><b>No enemy yet</b></div><div class="sm">Type an enemy's health, attack damage and attack time below (more if you can) to see how the fight goes.</div></div>`+card('Your damage per second',fmt(f.dps,1),`${fmt(f.per,1)} a hit on average every ${fmt(P.atime,2)}s`)
   :card(f.str>=1?'You win this fight':'You lose this fight',f.str===Infinity?'Can\'t lose':'×'+fmt(f.str,2)+' strength',f.str===Infinity?'It can\'t out-damage your healing.':`You last ${tm(f.ttd)}; a kill takes ${tm(f.ttk)}.`)
   +card('Kill time',tm(f.ttk),`${fmt(f.dps,1)} damage a second: ${fmt(f.hit*100,0)}% of hits land, ${fmt(f.per,1)} each on average after its ${fmt(f.E.arm,0)} armor`)
   +card('Enemies in a row',f.kills===Infinity?'No limit':fmt(f.kills,0),`It deals ${fmt(f.edps,1)} a second; you heal ${fmt(P.regen+f.heal,2)} a second (not counting healing between fights)`)
-  +(f.cpm>0?card('Coins a minute','~'+fmt(f.cpm,0),'From kill time alone, so walking between enemies makes it lower'):'');
+  +(f.cpm>0&&!f.def?card('Coins a minute','~'+fmt(f.cpm,0),'From kill time alone, so walking between enemies makes it lower'):''));
  const rows=fightRows().filter(x=>!x.mx||x.l).sort((a,b)=>b.g-a.g||a.k.localeCompare(b.k)),TN=Object.fromEntries(TABS);
  $('ftab').innerHTML=rows.map(x=>`<tr><td class="nm">${esc(keyName(x.k))} <span class="sm mute">${esc(keyEff(x.k))}</span></td><td class="sm">${TN[tabOf(x.k)]}</td><td class="num">${x.l} / ${x.max}</td>
   <td class="num">${x.mx?'maxed':isFinite(x.cost)?fmt(x.cost,0)+' <span class="sm mute">'+esc(x.cur)+'</span>':esc(x.t==='pet'?'levels by itself':x.cur||'–')}</td>
-  <td class="num">${x.mx?'':x.dps>1e-12?pct(x.dps):'–'}</td><td class="num">${x.mx?'':x.tough>1e-12?pct(x.tough):'–'}</td><td class="num">${x.mx?'':x.g>1e-12?'<b>'+pct(x.g)+'</b>':f.ok?'–':''}</td><td><button class="ghost" data-go="${x.k}">Go to it</button></td></tr>`).join('');
- $('fnote').textContent=f.ok?'':'Gains show once an enemy is typed in.'}
+  <td class="num">${x.mx?'':x.wv>0?'+'+x.wv:'–'}</td><td class="num">${x.mx?'':x.dps>1e-12?pct(x.dps):'–'}</td><td class="num">${x.mx?'':x.tough>1e-12?pct(x.tough):'–'}</td><td class="num">${x.mx?'':x.g>1e-12?'<b>'+pct(x.g)+'</b>':f.ok?'–':''}</td><td><button class="ghost" data-go="${x.k}">Go to it</button></td></tr>`).join('');
+ $('fnote').textContent=f.def?`No enemy is typed in, so these are against the wave ${f.dw} Snow King, the first you can't beat yet. Boss waves is how many more waves of Snow King you'd beat after one more level.`:`Against the enemy you typed in. Boss waves is how many more waves of Snow King you'd beat after one more level.`}
 function fightSummary(){const L=allLv(),f=fight(L,L),P=f.P;
- return`COMBAT: you ${OV.combat.map(([k,l])=>`${l} ${fmt(P[k],2)}`).join(', ')}; typed: ${OV.combat.filter(([k])=>S.ov.combat[k]!=null).map(([k])=>k).join(', ')||'none'}\n`+(f.ok?`Enemy${S.fight.label?' ('+S.fight.label+')':''}: `+ENEMY.map(([k,l])=>`${l} ${fmt(f.E[k],2)}`).join(', ')+`\nYour dps ${fmt(f.dps,2)}, its dps ${fmt(f.edps,2)}, kill time ${tm(f.ttk)}, you last ${tm(f.ttd)}, strength ${f.str===Infinity?'unlimited':fmt(f.str,3)}\nBest for fights: `+fightRows().filter(x=>x.g>1e-12).sort((a,b)=>b.g-a.g).slice(0,8).map(x=>`${keyName(x.k)} ${pct(x.g,3)} (${isFinite(x.cost)?fmt(x.cost,0)+' '+x.cur:x.cur})`).join('; '):'No enemy typed.')}
+ return`COMBAT: you ${OV.combat.map(([k,l])=>`${l} ${fmt(P[k],2)}`).join(', ')}; typed: ${OV.combat.filter(([k])=>S.ov.combat[k]!=null).map(([k])=>k).join(', ')||'none'}\n`+`Highest Snow King beaten: wave ${bestWave(L)}
+`+(f.ok?`Enemy${f.def?' (wave '+f.dw+' Snow King)':S.fight.label?' ('+S.fight.label+')':''}: `+ENEMY.map(([k,l])=>`${l} ${fmt(f.E[k],2)}`).join(', ')+`\nYour dps ${fmt(f.dps,2)}, its dps ${fmt(f.edps,2)}, kill time ${tm(f.ttk)}, you last ${tm(f.ttd)}, strength ${f.str===Infinity?'unlimited':fmt(f.str,3)}\nBest for fights: `+fightRows().filter(x=>x.g>1e-12).sort((a,b)=>b.g-a.g).slice(0,8).map(x=>`${keyName(x.k)} ${pct(x.g,3)} (${isFinite(x.cost)?fmt(x.cost,0)+' '+x.cur:x.cur})`).join('; '):'No enemy typed.')}
 
 /* ---------- overview: the best buy for each currency ---------- */
 function renderOver(){if(!$('otab'))return;const rows=[],L=allLv(),TN=Object.fromEntries(TABS),go=k=>`<button class="ghost" data-go="${k}">Go to it</button>`;
@@ -727,6 +738,7 @@ document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)r
  if(d.tab){C().tab=d.tab;TABS.forEach(([k])=>$('v-'+k).hidden=k!==d.tab);document.querySelectorAll('[data-tab]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.tab===d.tab));save()}
  if(d.go)go(d.go);
  if(d.samp)sample(d.samp);
+ if(d.boss){if(d.boss==='clear'){S.fight.enemy={};S.fight.label=''}else{const wv=Math.round(+$('bossW').value);if(!(wv>0))return;const b=bossShown(wv,allLv());S.fight.enemy=Object.fromEntries(ENEMY.map(([k])=>[k,rnd(b[k])]));S.fight.label='Wave '+wv+' Snow King'}renderAll();save()}
  if(d.io==='backup')copyOut(backup(),'Backup');
  if(d.io==='summary')copyOut(summary(),'Results');
  if(d.io==='import')importBackup();
