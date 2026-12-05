@@ -616,17 +616,18 @@ setInterval(()=>{if(!simBusy)tick()},1000);
 const coinRate=(N,L)=>coinMult(N,L)/cbVal('atime',N,L);
 function refList(){const L=allLv(),o0=ore(L,L),m0=coinRate(L,L),f0=fight(L,L);
   return REF.filter(r=>r.max>0).map(r=>{const k='res:'+r.id,l=L[k],why=refWhy(r),lk=!!why,mx=l>=r.max,cost=refPrice(r,l),N={...L,[k]:l+1};
-  const og=mx||lk?0:gainOf(ore(N,L).perMin,o0.perMin),cg=mx||lk?0:coinRate(N,L)/m0-1,kind=og>1e-12?'ore':cg>1e-12?'coins':'',g=kind==='ore'?og:cg;
+  let og=mx||lk?0:gainOf(ore(N,L).perMin,o0.perMin),cg=mx||lk?0:coinRate(N,L)/m0-1,kind=og>1e-12?'ore':cg>1e-12?'coins':'',g=kind==='ore'?og:cg;
   let tm=0;for(let i=l;i<r.max;i++)tm+=refPrice(r,i);const bh=barsHour(r.bar,o0);
-  const fg=mx||lk?0:fScore(k,L,f0);
-  return{r,k,l,why,lk,mx,cost,g,kind,tm,fg,pf:fg>1e-12&&cost>0?fg/cost*100:NaN,per:kind&&cost>0?g/cost*100:NaN,takes:mx?'':bh>0?dur(cost/bh*3600):'–'}})}
+  let fg=mx||lk?0:fScore(k,L,f0);
+  const op=mx||lk?null:openGain(k,{L,o0:o0.perMin,m0,f0},{og,cg,fg});if(op){og=op.share.og;cg=op.share.cg;fg=op.share.fg;kind=og>1e-12?'ore':cg>1e-12?'coins':'';g=kind==='ore'?og:cg}
+  return{r,k,l,why,lk,mx,cost,g,kind,tm,fg,op,pf:fg>1e-12&&cost>0?fg/cost*100:NaN,per:kind&&cost>0?g/cost*100:NaN,takes:mx?'':bh>0?dur(cost/bh*3600):'–'}})}
 function renderRes(){if(!$('rshop'))return;const list=refList(),L=allLv(),o=ore(L,L),c=S.res.cfg,best=(a,kind)=>a.filter(x=>x.kind===kind&&isFinite(x.per)).sort((p,q)=>q.per-p.per)[0];
  $('rbest').innerHTML=Object.entries(BARS).filter(([b])=>list.some(x=>x.r.bar===b)).map(([b,n])=>{const a=list.filter(x=>x.r.bar===b),bs=[best(a,'ore'),best(a,'coins')].filter(Boolean).map(x=>({x,g:x.g,what:x.kind})),bf=a.filter(x=>isFinite(x.pf)).sort((p,q)=>q.pf-p.pf)[0];if(bf)bs.push({x:bf,g:bf.fg,what:'fight strength'});
   return`<div class="card${bs.length?' top1':''}"><div class="sm"><b>Best for ${esc(n)}</b></div>${bs.length?bs.map(({x,g,what})=>`<div class="big">${esc(x.r.name)}</div><div>${pct(g)} ${what} for ${fmt(x.cost,0)}${x.takes&&x.takes!=='–'?` · takes ${esc(x.takes)}`:''}</div>`).join(''):`<div class="big">Nothing</div><div class="sm">Nothing left here raises income.</div>`}</div>`}).join('');
  $('rores').innerHTML=`<div><div class="sm mute">All ores</div><b class="big" style="font-size:22px">${fmt(ORES.reduce((a,x,i)=>a+oreHour(o,i),0),0)}</b><span class="sm"> /hour</span></div>`+ORES.map((x,i)=>i>3&&!C().corr?'':i<unl()||measured()?`<div><div class="sm mute">${x[0]}</div><b class="big" style="font-size:22px">${fmt(oreHour(o,i),0)}</b><span class="sm"> /hour</span><div class="sm">${fmt(oreHour(o,i)/x[2],1)} bars/hour</div></div>`:`<div><div class="sm mute">${x[0]}</div><span class="sm">Not unlocked</span></div>`).join('');
  $('rnote').textContent=`${fmt(o.T,2)}s between spawns; ${fmt(o.am*100,1)}% of ores auto mined${c.roll2==='no'?'':` (${fmt(o.a*100,1)}% a roll, two rolls each)`}${c.manual>0?`, ${fmt(o.caught*100,1)}% with your tapping`:''}; each ore worth ×${fmt(o.E,3)} on average with golden ones. ${measured()?'Ore numbers use your measured sample.':'Spawns are split evenly between the ore types you have unlocked until you measure them (Game stats, below).'}`;
  const row=x=>`<tr id="${rowId(x.k)}"${x.lk&&!x.mx?' style="opacity:.5"':''}><td class="nm">${esc(x.r.name)} <span class="sm mute">${esc(x.r.eff)}${x.lk&&!x.mx?' · '+esc(x.why):''}</span></td><td>${lvIn(x.k,x.l,x.r.max,x.r.name)}</td>
-  <td class="num">${x.mx?'–':x.lk?'locked':fmt(x.cost,0)}</td><td class="num">${x.mx?'–':fmt(x.tm,0)}</td><td class="num">${[x.kind?pct(x.g)+' '+x.kind:'',x.fg>1e-12?pct(x.fg)+' fights':''].filter(Boolean).join(', ')||(x.mx?'':'–')}</td><td class="num">${isFinite(x.per)?fmt(x.per*100,2)+'%':''}</td><td class="num">${esc(x.takes)}</td><td>${buyBtn(x.k,x.mx,x.lk)}</td></tr>`;
+  <td class="num">${x.mx?'–':x.lk?'locked':fmt(x.cost,0)}</td><td class="num">${x.mx?'–':fmt(x.tm,0)}</td><td class="num">${[x.kind?pct(x.g)+' '+x.kind:'',x.fg>1e-12?pct(x.fg)+' fights':''].filter(Boolean).join(', ')||(x.mx?'':'–')}${x.op?'<br><span class="sm mute">'+esc(opTxt(x.op))+'</span>':''}</td><td class="num">${isFinite(x.per)?fmt(x.per*100,2)+'%':''}</td><td class="num">${esc(x.takes)}</td><td>${buyBtn(x.k,x.mx,x.lk)}</td></tr>`;
  $('rshop').innerHTML=Object.entries(BARS).filter(([b])=>list.some(x=>x.r.bar===b)).map(([b,n])=>{const i=ORES.findIndex(o=>o[3]===b),bh=i<0?0:oreHour(o,i)/ORES[i][2];
   return`<h3 style="margin:20px 0 6px">${esc(n)}${bh>0?` <span class="sm mute" style="font-weight:400">${fmt(bh,1)} an hour</span>`:''}</h3><div class="scroll"><table class="stack"><thead><tr><th>Upgrade</th><th>Level</th><th class="num">Next cost</th><th class="num">Cost to max</th><th class="num">Gain</th><th class="num">Per 100 bars</th><th class="num">Takes</th><th></th></tr></thead><tbody>${list.filter(x=>x.r.bar===b).map(row).join('')}</tbody></table></div>`}).join('');
  renderElse('res','ore')}
@@ -832,9 +833,10 @@ function simCands(){const L=allLv(),out=[];
    Counting only the next 8 hours at half worth, as it used to, meant slow income like snowflakes was never bought in a week's plan;
    tried on a save that reached wave 29, a week of buying this way ended about 33 waves deeper;
    each currency's best buy waits for its own income. 'force' (the buy being tried first) takes its currency's place until it's bought */
-function simPick(W,Rt,rem,force){const L=allLv(),f0=fight(L,L),m0=coinRate(L,L),o0=ore(L,L).perMin,lv0=levels(),s0=rateAt(lv0),by={};
+function simPick(W,Rt,rem,force){const L=allLv(),f0=fight(L,L),m0=coinRate(L,L),o0=ore(L,L).perMin,lv0=levels(),s0=rateAt(lv0),by={},ctx={L,o0,m0,f0};
  const cs=simCands().map(k=>{const cur=SIM_CUR(k),price=priceOf(k),N={...L,[k]:(L[k]||0)+1},[t,id]=k.split(':');
-  const fg=Math.max(0,Math.min(5,fScore(k,L,f0)||0)),cg=coinRate(N,L)/m0-1,og=gainOf(ore(N,L).perMin,o0),sg=t==='sf'?gainOf(rateAt({...lv0,[id]:lv0[id]+1}),s0):0;
+  let fg=Math.max(0,Math.min(5,fScore(k,L,f0)||0)),cg=coinRate(N,L)/m0-1,og=gainOf(ore(N,L).perMin,o0);const op=openGain(k,ctx,{fg,cg,og});if(op){fg=Math.max(0,Math.min(5,op.share.fg));cg=op.share.cg;og=op.share.og}
+  const sg=t==='sf'?gainOf(rateAt({...lv0,[id]:lv0[id]+1}),s0):0;
   return{k,cur,price,fg,cg:cg>1e-12?cg:0,og:og>1e-12&&og<BIG?og:0,sg:sg>1e-12&&sg<BIG?sg:0}});
  const mu={},mn={};cs.forEach(x=>{if(x.fg>0){mu[x.cur]=(mu[x.cur]||0)+x.fg/x.price;mn[x.cur]=(mn[x.cur]||0)+1}});for(const c in mu)mu[c]/=mn[c];
  const inc=(cur,g)=>g>0&&mu[cur]>0?mu[cur]*g*(Rt[cur]||0)*rem:0;
@@ -904,8 +906,9 @@ function renderOver(){if(!$('otab'))return;renderRec();const rows=[],L=allLv(),T
 /* ---------- coins tab ---------- */
 function trainList(){const L=allLv(),o0=ore(L,L).perMin,m0=coinRate(L,L),cpm=cpmUse(),f0=fight(L,L);
  return TRAIN.filter(t=>C().corr||!CORR.has(t.id)).map(t=>{const k='coin:'+t.id,l=L[k],mx=l>=t.max,lk=tLocked(t),cost=tPrice(t,l),N={...L,[k]:l+1};
-  const cg=mx||lk?0:coinRate(N,L)/m0-1,og=mx||lk?0:gainOf(ore(N,L).perMin,o0);let tm=0;if(!lk)for(let i=l;i<t.max;i++)tm+=tPrice(t,i);const fg=mx||lk?0:fScore(k,L,f0);
-  return{t,k,l,mx,lk,cost,cg,og,tm,fg,pf:fg>1e-12?fg/cost*1e4:NaN,pc:cg>1e-12?cg/cost*1e4:NaN,po:og>1e-12?og/cost*1e4:NaN,takes:mx||lk?'':cpm>0?dur(cost/cpm*60):'–'}})}
+  let cg=mx||lk?0:coinRate(N,L)/m0-1,og=mx||lk?0:gainOf(ore(N,L).perMin,o0);let tm=0;if(!lk)for(let i=l;i<t.max;i++)tm+=tPrice(t,i);let fg=mx||lk?0:fScore(k,L,f0);
+  const op=mx||lk?null:openGain(k,{L,o0,m0,f0},{cg,og,fg});if(op){cg=op.share.cg;og=op.share.og;fg=op.share.fg}
+  return{t,k,l,mx,lk,cost,cg,og,tm,fg,op,pf:fg>1e-12?fg/cost*1e4:NaN,pc:cg>1e-12?cg/cost*1e4:NaN,po:og>1e-12?og/cost*1e4:NaN,takes:mx||lk?'':cpm>0?dur(cost/cpm*60):'–'}})}
 function renderCoin(){if(!$('tree'))return;const list=trainList(),L=allLv(),cpm=cpmUse();
  const card=(title,key,g,what)=>{const b=list.filter(x=>isFinite(x[key])).sort((p,q)=>q[key]-p[key])[0];
   return`<div class="card${b?' top1':''}"><div class="sm"><b>${title}</b></div>${b?`<div class="big">${esc(b.t.name)}</div><div>${pct(b[g])} ${what} for ${fmt(b.cost,0)}</div><div class="sm">${b.takes&&b.takes!=='–'?'Takes '+esc(b.takes)+' of income':''}${b.t.req?' · needs '+esc(b.t.req):''}</div>`:`<div class="big">Nothing</div><div class="sm">Nothing left here raises ${what}.</div>`}</div>`};
@@ -914,7 +917,7 @@ function renderCoin(){if(!$('tree'))return;const list=trainList(),L=allLv(),cpm=
  let all=0;$('tree').innerHTML=list.map(x=>{all+=x.tm;const gains=[x.cg>1e-12?pct(x.cg)+' coins':'',x.og>1e-12?pct(x.og)+' ore':'',x.fg>1e-12?pct(x.fg)+' fights':''].filter(Boolean).join(', ');
   return`<tr id="${rowId(x.k)}"${x.lk?' style="opacity:.5"':''}><td class="nm">${esc(x.t.name)} <span class="sm mute">${x.t.eff?esc(x.t.eff):'effect not on the wiki yet'}${x.lk?' · '+esc(tWhy(x.t)):x.t.req?' · needed '+esc(x.t.req):''}</span></td>
   <td>${lvIn(x.k,x.l,x.t.max,x.t.name)}</td><td class="num">${x.mx?'–':x.lk?'locked':fmt(x.cost,0)}</td><td class="num">${x.mx||x.lk?'–':fmt(x.tm,0)}</td>
-  <td class="num">${gains||(x.mx||x.lk?'':'–')}</td><td class="num">${[isFinite(x.pc)?fmt(x.pc*100,2)+'% coins':'',isFinite(x.po)?fmt(x.po*100,2)+'% ore':'',isFinite(x.pf)?fmt(x.pf*100,2)+'% fights':''].filter(Boolean).join(', ')}</td><td class="num">${esc(x.takes)}</td><td>${buyBtn(x.k,x.mx,x.lk)}</td></tr>`}).join('');
+  <td class="num">${gains||(x.mx||x.lk?'':'–')}${x.op?'<br><span class="sm mute">'+esc(opTxt(x.op))+'</span>':''}</td><td class="num">${[isFinite(x.pc)?fmt(x.pc*100,2)+'% coins':'',isFinite(x.po)?fmt(x.po*100,2)+'% ore':'',isFinite(x.pf)?fmt(x.pf*100,2)+'% fights':''].filter(Boolean).join(', ')}</td><td class="num">${esc(x.takes)}</td><td>${buyBtn(x.k,x.mx,x.lk)}</td></tr>`}).join('');
  $('tsum').textContent=`Coins to max everything you can still buy: ${fmt(all,0)}${cpm>0?` (about ${dur(all/cpm*60)} at ${fmt(cpm,0)} a minute)`:''}.`;
  renderElse('coin','coin')}
 
@@ -922,8 +925,35 @@ function renderCoin(){if(!$('tree'))return;const list=trainList(),L=allLv(),cpm=
 /* what one more level of a boon gives: coin and ore income, fight strength and boss waves */
 /* what one more level of anything gives (for a pet you don't own, buying it): coin and ore income, fight strength and boss waves */
 const gainCtx=L=>({L,o0:ore(L,L).perMin,m0:coinRate(L,L),f0:fight(L,L),w0:bestWave(L)});
-function keyGain(k,C0){const L=C0.L,N={...L,[k]:(L[k]||0)+1};return{cg:coinRate(N,L)/C0.m0-1,og:gainOf(ore(N,L).perMin,C0.o0),fg:fScore(k,L,C0.f0),wv:bestWave(N)-C0.w0}}
+function keyGain(k,C0){const L=C0.L,N={...L,[k]:(L[k]||0)+1},g={cg:coinRate(N,L)/C0.m0-1,og:gainOf(ore(N,L).perMin,C0.o0),fg:fScore(k,L,C0.f0),wv:bestWave(N)-C0.w0},op=openGain(k,C0,g);
+ return op?{...op.share,wv:g.wv,op}:g}
 const boonGain=(id,C0)=>keyGain('boon:'+id,C0);
+/* unlocks: an upgrade that opens another gets credit for what it opens. Buying it up to the level that opens the next one,
+   plus the best 1 to 5 levels of what that opens, is valued as one bundle; when the bundle gives more per price than the
+   upgrade does alone, each of its levels is credited with its share of the bundle (its price ÷ the bundle's price) */
+function lockedIn(k,L){const[t,id]=k.split(':');
+ if(t==='res'){const r=RD(id),G=REF.filter(x=>x.bar===r.bar&&x.max>0),i=G.indexOf(r);return i>0&&!(L['res:'+G[i-1].id]>0)}
+ if(t==='coin'){if(!C().corr&&CORR.has(id))return true;if(OTHER[id]&&(L['coin:'+OTHER[id]]||0)>0)return true;const r=REQ[id];return!!r&&!r[0].some(x=>(L['coin:'+x]||0)>=r[1])}
+ return false}
+function opensOf(k){const[t,id]=k.split(':');
+ if(t==='res'){const r=RD(id),G=REF.filter(x=>x.bar===r.bar&&x.max>0),i=G.indexOf(r);return i>=0&&G[i+1]?[['res:'+G[i+1].id,1]]:[]}
+ if(t==='coin')return Object.entries(REQ).filter(([j,r])=>r[0].includes(id)&&(C().corr||!CORR.has(j))).map(([j,r])=>['coin:'+j,r[1]]);return[]}
+const lvPrice=(k,l)=>{const[t,id]=k.split(':');return t==='sf'?snowPrice(SD(id),l):t==='snow'?extPrice(ED(id),l):t==='res'?refPrice(RD(id),l):t==='coin'?tPrice(TD(id),l):NaN};
+const gTot=g=>Math.max(0,g.fg||0)+Math.max(0,g.cg||0)+Math.max(0,g.og||0);
+function bundleGain(N,C0){const L=C0.L,f0=C0.f0,f1=f0.ok?fight(N,L):null;
+ const fg=!f1?0:f0.ttd===Infinity||f1.ttd===Infinity&&f0.ttk===Infinity?gainOf(1/f1.ttk,1/f0.ttk):f1.str===Infinity?BIG:gainOf(f1.str,f0.str);
+ return{cg:coinRate(N,L)/C0.m0-1,og:gainOf(ore(N,L).perMin,C0.o0),fg}}
+/* C0 needs L, o0 (ore a minute), m0 (coinRate) and f0 (fight); null when it opens nothing worth more than it gives alone ('own') */
+function openGain(k,C0,own){const L=C0.L,l=L[k]||0,mx=keyMax(k);let best=null;
+ for(const[j,need]of opensOf(k)){if(need<=l||need>mx||!lockedIn(j,L))continue;
+  let P=0;for(let x=l;x<need;x++)P+=lvPrice(k,x);if(!(P>0))continue;
+  const N={...L,[k]:need};if(lockedIn(j,N))continue;const lj=L[j]||0;let Pj=0;
+  for(let n=1;n<=Math.min(5,keyMax(j)-lj);n++){Pj+=lvPrice(j,lj+n-1);if(!(Pj>0))break;const g=bundleGain({...N,[j]:lj+n},C0),v=gTot(g)/(P+Pj);
+   if(v>0&&(!best||v>best.v))best={k,j,n,lv:need-l,P:P+Pj,g,v}}}
+ if(!best)return null;const sh=lvPrice(k,l)/best.P,share={cg:best.g.cg*sh,og:best.g.og*sh,fg:best.g.fg*sh};
+ return gTot(share)>gTot(own||{})?{...best,share}:null}
+const opName=k=>k.startsWith('res:')?RD(k.slice(4)).name:keyName(k);
+const opTxt=op=>op?`counts what it opens: ${opName(op.j)} (${op.lv>1?op.lv+' levels of this, then ':''}${op.n} level${op.n>1?'s':''}, ${fmt(op.P,0)} in all: ${gainTxt(op.g)||'–'})`:'';
 const gainTxt=g=>[g.cg>1e-12?pct(g.cg)+' coins':'',g.og>1e-12?pct(g.og)+' ore':'',g.fg>1e-12?pct(g.fg)+' fight strength'+(g.wv>0?` (+${g.wv} waves)`:''):''].filter(Boolean).join(', ');
 function renderBoon(){if(!$('blist'))return;const L=allLv(),C0=gainCtx(L),B=S.boon,goal=B.goal,lv=id=>L['boon:'+id],G={};
  {const bw=Math.max(0,Math.floor((waveNow()-1)/5)),gu=S.res.lv.boon||0,have=BOONS.reduce((a,b)=>a+(B.lv[b.id]||0),0);
