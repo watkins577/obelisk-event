@@ -91,12 +91,14 @@ const SNOW=[['auto','Auto catch',10,1.4,25],['spawn','Spawn rate',10,1.25,20],['
 const EXT=[{id:'atk',name:'Attack damage',per:'+2 attack damage',base:600,max:20},{id:'tap',name:'Resource tap damage',per:'+1 resource tap damage',base:100,max:10},
  {id:'hp',name:'Max health',per:'+6 max health',base:150,max:25},{id:'crit',name:'Crit damage',per:'+0.02× crit damage',base:800,max:20},
  {id:'jingle',name:'Jingle Bug',per:'Pet: +5% coin income per level',pet:1,cost:500},{id:'coal',name:'Coal Sprite',per:'Pet: +0.5% golden resource chance per level',pet:1,cost:3000},
- {id:'snowball',name:'Snowball',per:'One-off: every 10 snowflakes, your snowball deals 2× damage',pet:1,tag:'one-off',cost:100}];
+  {id:'cxhp',name:'Max health ×',per:'1.02× max health',base:5000,lin:100,max:15,corr:1},{id:'cxatk',name:'Attack damage ×',per:'1.02× attack damage',base:8000,lin:100,max:15,corr:1},
+  {id:'cxgold',name:'Golden resource chance',per:'+4% golden resource chance',base:7000,lin:100,max:10,corr:1},{id:'cxcoin',name:'Coin income ×',per:'1.03× coin income',base:6000,lin:100,max:10,corr:1},
+  {id:'snowball',name:'Snowball',per:'One-off: every 10 snowflakes, your snowball deals 2× damage',pet:1,tag:'one-off',cost:100}];
 /* pets: level 1 is bought, then each level is a 1-in-N roll (N = base × 1.3^(level-2), matching the wiki's 2/10/20 odds) */
 const PETS={jingle:{base:400,eff:5,unit:'% coin income',by:'monster kill',bys:'monster kills'},coal:{base:100,eff:.5,unit:'% golden resource chance',by:'ore node mined',bys:'ore nodes mined'}};
 /* event ores: name, HP, ores per bar, bar it makes */
-const ORES=[['Baubles',10,10,'bauble'],['Cookies',40,8,'cookie'],['Gingerbread',70,7,'ginger'],['Sleigh Bells',110,5,'sleigh']];
-const BARS={gem:'Gem Bars',bauble:'Bauble Bars',cookie:'Cookie Bars',ginger:'Gingerbread Bars',sleigh:'Sleigh Bell Bars'};
+const ORES=[['Baubles',10,10,'bauble'],['Cookies',40,8,'cookie'],['Gingerbread',70,7,'ginger'],['Sleigh Bells',110,5,'sleigh'],['Holly',200,5,'holly']]; /* Holly: Corrupted only, from wave 51 */
+const BARS={gem:'Gem Bars',bauble:'Bauble Bars',cookie:'Cookie Bars',ginger:'Gingerbread Bars',sleigh:'Sleigh Bell Bars',holly:'Holly Bars'};
 /* refinery upgrades, paid in bars: prices round(level 0 price × 1.4^level), which matches all 21 of the wiki's totals */
 const REF=[['boon','gem','Unlock a Boon','one more Boon',5,[10,15,20,25,30]],['gatk','gem','Attack damage','+5 attack damage',10,2],['ghp','gem','Max health','+15 max health',10,3],
  ['gcoin','gem','Coin income','+20% coin income',5,3],['gls','gem','Lifesteal chance','+0.3% lifesteal chance',10,5],['gem','gem','Resource spawn rate','+3% resource spawn rate',10,7],['gref','gem','Auto Gem Bar refining','unlocks it',1,[10]],
@@ -107,8 +109,12 @@ const REF=[['boon','gem','Unlock a Boon','one more Boon',5,[10,15,20,25,30]],['g
  ['gfield','ginger','Max resources on field','+1 max resources on field',6,3],['ggold','ginger','Golden resource chance','+0.5% golden resource chance',10,3],['gcrit','ginger','Crit damage','+0.05× crit damage',15,4],
  ['gtime','ginger','Resource spawn time','−0.4s resource spawn time',5,7],['giref','ginger','Auto Gingerbread Bar refining','unlocks it',1,[10]],
  ['scoin','sleigh','Coin income','+10% coin income',10,3],['sarm','sleigh','Armor','+1 armor',10,4],['sreg','sleigh','Health regen','+0.4/s health regen',5,8],
- ['satk','sleigh','Attack time','−0.02s attack time',8,6],['sref','sleigh','Auto Sleigh Bell Bar refining','unlocks it',1,[10]]
-].map(([id,bar,name,eff,max,c])=>({id,bar,name,eff,max,costs:Array.isArray(c)?c:null,base:Array.isArray(c)?0:c}));
+  ['satk','sleigh','Attack time','−0.02s attack time',8,6],['sref','sleigh','Auto Sleigh Bell Bar refining','unlocks it',1,[10]],
+  /* Corrupted only (the wiki's Events page) */
+  ['barm','bauble','Armor','+1 armor',15,10,1],['chp','cookie','Max health','+6 max health',8,12,1],['gweary','ginger','Enemy attack','−1 enemy attack damage',10,15,1],['sdodge','sleigh','Dodge','+0.5% dodge',15,8,1],
+  ['hatk','holly','Attack damage','+3 attack damage',15,5,1],['hhp','holly','Max health','+8 max health',12,6,1],['htap','holly','Resource tap damage','+4 resource tap damage',10,4,1],
+  ['hcoin','holly','Coin income ×','1.05× coin income',10,10,1],['hmhp','holly','Max health ×','1.05× max health',5,15,1],['href','holly','Auto Holly Bar refining','unlocks it',1,[10],1]
+].map(([id,bar,name,eff,max,c,corr])=>({id,bar,name,eff,max,costs:Array.isArray(c)?c:null,base:Array.isArray(c)?0:c,corr}));
 /* Training tree (Christmas Coins): prices match all 35 of the wiki's totals */
 const TRAIN=[
  ['vit','Vitality','+4 max health',30,40,1.15],['str','Strength','+1 attack damage',20,80,1.15],['swift','Swiftness','+0.02 attack speed',20,110,1.2],
@@ -131,13 +137,19 @@ const TRAIN=[
  ['knuck','Bauble Knuckles','+1 resource tap damage, −0.1s resource spawn',20,40000,1.25,'Family Business Lv 5'],
  ['psap','Power Sap','−1 enemy attack damage, −0.02× enemy crit damage',20,44000,1.25,'Lighter Blade Lv 5'],
  ['leech','Gingerbread Leech','+0.5% lifesteal amount, +0.02s enemy attack time',20,48000,1.2,'Enemy of Christmas Lv 5'],
- ['krampus','Krampus Armor','',15,150000,1.25,'Bigger Body Lv 5'],['twisted','Twisted Tools','',15,120000,1.25,'Bauble Knuckles Lv 5'],
- ['song',"Songbird's Melody",'',20,160000,1.25,'Power Sap Lv 5'],['yule','Yule Power','',20,140000,1.25,'Gingerbread Leech Lv 5'],
- ['hat','Magic Hat','',10,600000,1.25,'Krampus Armor Lv 5'],['snowy','Snowy Warehouse','',15,500000,1.25,'Twisted Tools Lv 5'],
- ['coat','Enchanted Coat','',15,575000,1.25,"Songbird's Melody Lv 5"],['hcook','Healing Cookies','',20,525000,1.25,'Yule Power Lv 5']
+  ['krampus','Krampus Armor','1.05× max health, +2 armor',15,150000,1.25,'Bigger Body Lv 5'],['twisted','Twisted Tools','1.05× resource tap damage, 1.03× coin income',15,120000,1.25,'Bauble Knuckles Lv 5'],
+  ['song',"Songbird's Melody",'+4 attack damage, −2 enemy attack damage',20,160000,1.25,'Power Sap Lv 5'],['yule','Yule Power','1.03× attack damage, +0.5/s health regen',20,140000,1.25,'Gingerbread Leech Lv 5'],
+  ['hat','Magic Hat','1.10× max health, +0.5% dodge',10,600000,1.25,'Krampus Armor Lv 5'],['snowy','Snowy Warehouse','+5% golden resource multiplier',15,500000,1.25,'Twisted Tools Lv 5'],
+  ['coat','Enchanted Coal','+5 attack damage, +0.1× crit damage',15,575000,1.25,"Songbird's Melody Lv 5"],['hcook','Healing Cookies','+1/s health regen, +0.1% lifesteal chance',20,525000,1.25,'Yule Power Lv 5']
 ].map(([id,name,eff,max,base,ratio,req=''])=>({id,name,eff,max,base,ratio,req}));
 /* the last two Training tiers (10 and 11) only open in Corrupted, after wave 100 */
-const CORR=new Set(['krampus','twisted','song','yule','hat','snowy','coat','hcook']);
+const CORR=new Set(['krampus','twisted','song','yule','hat','snowy','coat','hcook']);TRAIN.forEach(t=>{if(CORR.has(t.id))t.corr=1});
+/* Corrupted mode (the wiki's Events page): 1.3× event speed, +20% resource auto mine, 5 boons to start and 2 a boss, and these caps raised */
+const CMAX={'sf:gold':25,'sf:gm':20,'sf:rb':20,'sf:rm':20,'snow:atk':30,'snow:tap':30,'snow:hp':35,'res:bauto':18,'res:batk':20,'res:bhp':20,'res:catk':15,'res:ccoin':15,'res:gcrit':20,'res:sarm':15,'res:sreg':15,'coin:vit':99};
+const MODE_ALL=[...SNOW.map(d=>['sf:'+d.id,d]),...EXT.filter(e=>!e.pet).map(e=>['snow:'+e.id,e]),...REF.map(r=>['res:'+r.id,r]),...TRAIN.map(t=>['coin:'+t.id,t])];MODE_ALL.forEach(([k,d])=>d.max0=d.max);
+/* Corrupted-only upgrades have no levels outside it, which hides them */
+function applyMode(c){MODE_ALL.forEach(([k,d])=>d.max=d.corr&&!c?0:c&&CMAX[k]?CMAX[k]:d.max0)}
+const SPD=()=>C().corr?1.3:1;
 const OTHER={jugg:'gt',gt:'jugg',bers:'exec',exec:'bers'};
 /* what raises ore income, wherever it's bought (key = tab:id; pet levels count while owned) */
 const ORE_FX=[['res:gem','rate',3],['res:gtime','time',.4],['coin:dows','time',.2],['coin:knuck','time',.1],['res:bauto','auto',1],['coin:elf','auto',.5],['coin:fam','auto',.5],
@@ -155,7 +167,7 @@ const BOONS=[['mgrit',"Miner's Grit",0,'+3 resource tap damage',8],['ember','Emb
  ['dragon','Dragon Heart',3,'+60 max health, +1/s health regen',2],['crown',"Snow King's Crown",3,'+15 attack damage, +4 armor, +5% crit chance',1],
  ['storm','Storm Blade',3,'−0.3s attack time',1],['kr',"King's Ransom",3,'1.20× coin income, +25% refining speed',1]
 ].map(([id,name,r,eff,max])=>({id,name,rar:RAR[r],eff,max}));
-ORE_FX.push(['boon:wild','auto',3],['boon:titan','auto',2],['boon:titan','tap',8],['boon:mgrit','tap',3],['boon:veins','field',2]);COIN_FX.push(['boon:lucky',15]);
+ORE_FX.push(['snow:cxgold','gold',4],['res:htap','tap',4]);ORE_FX.push(['boon:wild','auto',3],['boon:titan','auto',2],['boon:titan','tap',8],['boon:mgrit','tap',3],['boon:veins','field',2]);COIN_FX.push(['boon:lucky',15]);
 /* combat: what each upgrade adds to your stats, or takes off the enemy's (the enemy's stats screen already shows those cuts) */
 const CB_FX=[['snow:atk','atk',2],['res:gatk','atk',5],['res:batk','atk',1],['res:catk','atk',2],['coin:str','atk',1],['coin:lblade','atk',1],['coin:eoc','atk',2],['boon:whet','atk',4],['boon:giant','atk',5],['boon:crown','atk',15],
  ['snow:hp','hp',6],['res:ghp','hp',15],['res:bhp','hp',4],['coin:vit','hp',4],['coin:jugg','hp',80],['coin:gba','hp',3],['coin:bigger','hp',8],['boon:ember','hp',15],['boon:giant','hp',25],['boon:dragon','hp',60],
@@ -166,12 +178,32 @@ const CB_FX=[['snow:atk','atk',2],['res:gatk','atk',5],['res:batk','atk',1],['re
  ['res:sreg','regen',.4],['coin:recov','regen',.2],['boon:dew','regen',1],['boon:dragon','regen',1],
  ['coin:foot','dodge',1],['coin:qstep','dodge',.5],['boon:frost','dodge',4],['coin:keen','acc',1],['coin:qstep','acc',.5],
  ['res:gls','lsc',.3],['coin:blood','lsc',.3],['coin:leech','lsa',.5],
- ['coin:shred','earm',-1],['boon:rune','earm',-2],['coin:weary','eatk',-1],['coin:psap','eatk',-1],['boon:rune','eatk',-1],['coin:ice','ecd',-.05],['coin:psap','ecd',-.02],['coin:leech','etime',.02]];
+ ['coin:shred','earm',-1],['boon:rune','earm',-2],['coin:weary','eatk',-1],['coin:psap','eatk',-1],['boon:rune','eatk',-1],['coin:ice','ecd',-.05],['coin:psap','ecd',-.02],['coin:leech','etime',.02],
+  /* Corrupted */
+  ['coin:krampus','arm',2],['coin:song','atk',4],['coin:song','eatk',-2],['coin:yule','regen',.5],['coin:hat','dodge',.5],['coin:coat','atk',5],['coin:coat','cd',.1],['coin:hcook','regen',1],['coin:hcook','lsc',.1],
+  ['res:barm','arm',1],['res:chp','hp',6],['res:gweary','eatk',-1],['res:sdodge','dodge',.5],['res:hatk','atk',3],['res:hhp','hp',8]];
+/* × upgrades multiply the stat once everything else is added (per level, so 1.02× at level 3 is 1.02³; the wiki doesn't say whether they stack like that) */
+const CB_MUL=[['snow:cxhp','hp',1.02],['snow:cxatk','atk',1.02],['coin:krampus','hp',1.05],['coin:yule','atk',1.03],['coin:hat','hp',1.1],['res:hmhp','hp',1.05]];
 /* starting values, fitted to a stats screen at known levels: every stat matched, and attack time is plain seconds off: each 0.01 attack speed is 0.01s off. Fits both stats-screen readings: 2s − 0.4 − 0.61s = 0.99s and 2s − 0.4 − 1.18s = 0.42s */
 const CB_BASE={hp:90,atk:8,atime:2,crit:10,cd:2,arm:2,regen:0,dodge:5,acc:0,lsc:0,lsa:10};
 /* Snow King boss, before your cuts to enemy stats: fits all 9 bosses you read (waves 10–55) exactly once Weary Enemies, Power Sap,
    Armor Shred, Ice Plating and Gingerbread Leech are taken off; coins go 113, 151, 189 (+38 every 25 waves, steps taken at 26 and 51) */
-const BOSS=w=>({hp:36*w+84,atk:1.6*w+6,arm:Math.floor((w+15)/4),acc:10,dodge:5,crit:10,cd:2.5,regen:0,time:1.2,coins:18+6*Math.floor((w-1)/25)}); /* coins before the coin bonus: the screen's 113/151/189 are these ×6.3 */
+const BOSS=w=>{const b={hp:36*w+84,atk:1.6*w+6,arm:Math.floor((w+15)/4),acc:10,dodge:5,crit:10,cd:2.5,regen:0,time:1.2,coins:18+6*Math.floor((w-1)/25)},e=ES();
+ if(e){const x=w-1;b.hp=Math.max(1,e.hA+e.hB*x);b.atk=e.aA+e.aB*x;b.arm=eArm(e,x)}return b};
+/* Corrupted enemies grow faster, by amounts the wiki doesn't give, so they're fitted to Snow Kings you read in Corrupted (stored before your cuts).
+   Health and attack are fitted as a straight line from wave 1 (one reading keeps wave 1 where it is in the normal run); armor keeps 1 per 4 waves
+   with an offset from one reading, or a straight line from two. Normal enemies keep their size against the Snow King (an Elf has 12/120 of its health) */
+let esMemo=['',null];
+function ES(){if(!C().corr)return null;const R=(S.fight.ck||[]).filter(r=>r.w>0),key=JSON.stringify(R);if(esMemo[0]===key)return esMemo[1];
+ const fit=(k,A0,g)=>{const P=R.filter(r=>isFinite(r[k])).map(r=>[r.w-1,r[k]]);if(!P.length)return[A0,A0*g];
+  const xs=new Set(P.map(p=>p[0]));if(xs.size<2){const[x,y]=P[0];return x>0?[A0,(y-A0)/x]:[y,y*g]}
+  const n=P.length,mx=P.reduce((a,p)=>a+p[0],0)/n,my=P.reduce((a,p)=>a+p[1],0)/n,b=P.reduce((a,p)=>a+(p[0]-mx)*(p[1]-my),0)/P.reduce((a,p)=>a+(p[0]-mx)**2,0);return[my-b*mx,b]};
+ let e=null;if(R.length){const[hA,hB]=fit('hp',120,.3),[aA,aB]=fit('atk',8,.2),A=R.filter(r=>isFinite(r.arm)).map(r=>[r.w-1,r.arm]);let ka=0,kb=0,lin=0;
+  if(A.length&&new Set(A.map(p=>p[0])).size>1){[ka,kb]=(()=>{const n=A.length,mx=A.reduce((a,p)=>a+p[0],0)/n,my=A.reduce((a,p)=>a+p[1],0)/n,b=A.reduce((a,p)=>a+(p[0]-mx)*(p[1]-my),0)/A.reduce((a,p)=>a+(p[0]-mx)**2,0);return[my-b*mx,b]})();lin=1}
+  else if(A.length)ka=A[0][1]-Math.floor(A[0][0]/4)-4;
+  e={hA,hB,aA,aB,ka,kb,lin,n:R.length}}
+ esMemo=[key,e];return e}
+const eArm=(e,x)=>e.lin?Math.round(e.ka+e.kb*x):Math.floor(x/4)+4+e.ka; /* coins before the coin bonus: the screen's 113/151/189 are these ×6.3 */
 /* normal enemies, read from a recorded run (waves 73–85), before your cuts. Health = base × (1 + 0.3 per wave after the first)
    (the Snow King's 36w + 84 is the same rule with a base of 120), attack = base × (1 + 0.2 per wave after the first),
    armor = 1 per 4 waves + extra. w is how often each turns up: about 1 enemy in 14 is a Mimic (9–10 in the ~130 from waves 38–85) */
@@ -179,10 +211,10 @@ const MOBS=[{id:'elf',name:'Elf',hp:12,atk:2.25,arm:0,time:.3,crit:5,cd:2,dodge:
  {id:'nut',name:'Nutcracker',hp:24,atk:5,arm:2,time:.72,crit:5,cd:2,dodge:5,acc:0,w:6},{id:'tree',name:'Tree',hp:30,atk:4,arm:1,time:1,crit:3,cd:2,dodge:0,acc:0,reg:.04,w:6},
  {id:'snow',name:'Snowman',hp:50,atk:3.5,arm:5,time:1.4,crit:2,cd:2,dodge:0,acc:0,w:6},{id:'mimic',name:'Mimic',hp:10,atk:10,arm:-1,time:.9,crit:20,cd:2.5,dodge:0,acc:0,w:2.3}];
 const MOBW=MOBS.reduce((a,m)=>a+m.w,0);
-const mobAt=(m,w,cut)=>({name:m.name,hp:m.hp*(1+.3*(w-1)),atk:Math.max(0,m.atk*(1+.2*(w-1))+cut.atk),arm:Math.max(0,Math.floor((w-1)/4)+m.arm+cut.arm),time:Math.max(.05,m.time+cut.time),crit:m.crit,cd:Math.max(1,m.cd+cut.cd),dodge:m.dodge,acc:m.acc,reg:(m.reg||0)*m.hp*(1+.3*(w-1))});
+const mobAt=(m,w,cut,e=ES(),x=w-1)=>({name:m.name,hp:e?Math.max(1,m.hp*(e.hA+e.hB*x)/120):m.hp*(1+.3*x),atk:Math.max(0,(e?m.atk*(e.aA+e.aB*x)/8:m.atk*(1+.2*x))+cut.atk),arm:Math.max(0,(e?eArm(e,x)-4:Math.floor(x/4))+m.arm+cut.arm),time:Math.max(.05,m.time+cut.time),crit:m.crit,cd:Math.max(1,m.cd+cut.cd),dodge:m.dodge,acc:m.acc,reg:(m.reg||0)*m.hp*(1+.3*(w-1))});
 const ENEMY=[['hp','Max health'],['atk','Attack damage'],['arm','Armor'],['acc','Accuracy %'],['dodge','Dodge %'],['crit','Crit chance %'],['cd','Crit damage ×'],['regen','Health regen /s'],['time','Attack time (s)'],['coins','Coins dropped']];
 const BD=id=>BOONS.find(b=>b.id===id), SD=id=>SNOW.find(d=>d.id===id), ED=id=>EXT.find(e=>e.id===id), RD=id=>REF.find(r=>r.id===id), TD=id=>TRAIN.find(t=>t.id===id);
-const snowPrice=(d,l)=>l>=d.max?NaN:Math.round(d.base*d.ratio**l), extPrice=(e,l)=>l>=e.max?NaN:Math.round(e.base*1.4**l);
+const snowPrice=(d,l)=>l>=d.max?NaN:Math.round(d.base*d.ratio**l), extPrice=(e,l)=>l>=e.max?NaN:e.lin?e.base+e.lin*l:Math.round(e.base*1.4**l);
 const refPrice=(r,l)=>l>=r.max?NaN:r.costs?r.costs[l]:Math.round(r.base*1.4**l), tPrice=(t,l)=>l>=t.max?NaN:Math.round(t.base*t.ratio**l);
 const TABS=[['over','Overview'],['snow','Snowflakes'],['res','Resources'],['coin','Coins'],['boon','Boons'],['fight','Combat']];
 const tabOf=k=>({sf:'snow',snow:'snow',pet:'snow',res:'res',coin:'coin',boon:'boon'})[k.split(':')[0]];
@@ -202,7 +234,7 @@ const THEMES={
 
 /* ---------- state ---------- */
 function freshState(){return{v:2,cfg:{tab:'snow',theme:'christmas',words:{christmas:'snowflakes'},eventEnd:'2027-01-01T00:00',planN:10,coinsNow:0,coinsAt:0,cpmObs:0,manual:0,corr:0,hz:24,wave:0},
- snow:{lv:{},ext:{},pets:{}},res:{lv:{},cfg:{roll2:'yes',unl:4,manual:0,gemHave:0,gemRate:0},held:ORES.map(()=>[0,0]),samp:null,meas:null},coin:{lv:{},cfg:{cpm:0,have:0}},boon:{lv:{},pick:['','',''],goal:'coins'},fight:{enemy:{},label:''},ov:{snow:{},res:{},coin:{},combat:{}},t:0}}
+ snow:{lv:{},ext:{},pets:{}},res:{lv:{},cfg:{roll2:'yes',unl:4,manual:0,gemHave:0,gemRate:0},held:ORES.map(()=>[0,0]),samp:null,meas:null},coin:{lv:{},cfg:{cpm:0,have:0}},boon:{lv:{},pick:['','',''],goal:'coins'},fight:{enemy:{},label:'',ck:[]},ov:{snow:{},res:{},coin:{},combat:{}},t:0}}
 let S=freshState();
 /* builds a clean state from a save, a backup or an older version of this page (only known fields, all checked) */
 function build(N){N=N&&typeof N==='object'?N:{};const F=freshState(),cl=(v,a,b)=>Math.max(a,Math.min(b,Math.round(num(v)))),obj=v=>v&&typeof v==='object'&&!Array.isArray(v)?v:{};
@@ -211,7 +243,7 @@ function build(N){N=N&&typeof N==='object'?N:{};const F=freshState(),cl=(v,a,b)=
  F.cfg.theme=nc.theme==='winter'?'christmas':nc.theme in THEMES?nc.theme:'christmas';
  F.cfg.words=Object.fromEntries(Object.entries(obj(nc.words)).filter(([k,v])=>k in THEMES&&typeof v==='string').map(([k,v])=>[k,v.slice(0,40)]));if(!Object.keys(F.cfg.words).length)F.cfg.words={christmas:'snowflakes'};
  if(typeof nc.eventEnd==='string')F.cfg.eventEnd=nc.eventEnd.slice(0,20);
- F.cfg.corr=nc.corr?1:0;F.cfg.hz=[6,24,72,168,0].includes(+nc.hz)?+nc.hz:24;F.cfg.wave=Math.max(0,Math.round(num(nc.wave)));
+  F.cfg.corr=nc.corr?1:0;applyMode(F.cfg.corr);F.cfg.hz=[6,24,72,168,0].includes(+nc.hz)?+nc.hz:24;F.cfg.wave=Math.max(0,Math.round(num(nc.wave)));
  ['planN','coinsNow','coinsAt','cpmObs','manual'].forEach(k=>{if(nc[k]!=null)F.cfg[k]=Math.max(0,num(nc[k],F.cfg[k]))});
  const ns=obj(N.snow),list=a=>Object.fromEntries((Array.isArray(a)?a:[]).filter(u=>u&&typeof u.id==='string').map(u=>[u.id,u]));
  const oldUps=list(N.ups),oldExt=list(N.ext),sl=obj(ns.lv),se=obj(ns.ext),sp=obj(ns.pets);
@@ -235,6 +267,7 @@ function build(N){N=N&&typeof N==='object'?N:{};const F=freshState(),cl=(v,a,b)=
  OV.res.forEach(([k])=>take('res',k,nov?obj(nov.res)[k]:rc[k],oreCalc(k,L)));
  if(nov)OV.combat.forEach(([k])=>take('combat',k,obj(nov.combat)[k],0));
  const nf=obj(N.fight),ne=obj(nf.enemy);ENEMY.forEach(([k])=>{const v=ne[k];if(v!=null&&v!==''&&isFinite(+v))F.fight.enemy[k]=+v});F.fight.label=typeof nf.label==='string'?nf.label.slice(0,60):'';
+  F.fight.ck=(Array.isArray(nf.ck)?nf.ck:[]).slice(0,20).map(obj).filter(r=>num(r.w)>0).map(r=>{const o={w:Math.round(num(r.w))};['hp','atk','arm'].forEach(k=>{if(r[k]!=null&&r[k]!==''&&isFinite(+r[k]))o[k]=+r[k]});return o});
  take('coin','P',nov?obj(nov.coin).P:(num(cc.P)>0?cc.P:null),coinCalcShown(L));
  F.t=num(N.t);return F}
 const C=()=>S.cfg;
@@ -262,7 +295,7 @@ function tWhy(t){const lv=S.coin.lv;if(OTHER[t.id]&&(lv[OTHER[t.id]]||0)>0)retur
  const r=REQ[t.id];if(r&&!r[0].some(id=>(lv[id]||0)>=r[1]))return'needs '+r[0].map(id=>TD(id).name).join(' or ')+' Lv '+r[1];return''}
 const tLocked=t=>!!tWhy(t);
 /* ore types open by wave: Baubles from the start, Cookies at 6, Gingerbread at 11, Sleigh Bells at 16 */
-const ORE_WAVE=[0,6,11,16];
+const ORE_WAVE=[0,6,11,16,51];
 /* why a bar upgrade can't be bought yet: its ore type hasn't opened, or (Gem Bars) the one before it isn't bought yet, since they unlock in order */
 function refWhy(r){if(r.bar==='gem'){const G=REF.filter(x=>x.bar==='gem'),i=G.indexOf(r);return i>0&&!(S.res.lv[G[i-1].id]>0)?'needs '+G[i-1].name+' (Gem Bars) first':''}
  const i=ORES.findIndex(x=>x[3]===r.bar);return i>=unl()?ORES[i][0]+' open at wave '+ORE_WAVE[i]:''}
@@ -280,7 +313,7 @@ function parts(lv){const lv0=levels(),a=clamp01(snowVal('auto',lv,lv0)/100),caug
 function analyse(){const lv=levels(),now=parts(lv);
  return{now,list:SNOW.map(d=>{const l=lv[d.id],mx=l>=d.max,cost=snowPrice(d,l),gain=mx?0:gainOf(parts({...lv,[d.id]:l+1}).inc,now.inc);return{d,mx,cost,gain,per:mx?NaN:cost>0?gain/cost*1000:NaN}})}}
 /* snowflakes a minute at levels L (1 per catch); a typed rate is scaled by how much income changes */
-function rateAt(L){const c=C(),p=parts(L),p0=parts(levels());if(c.cpmObs>0)return p0.inc>0?c.cpmObs*p.inc/p0.inc:c.cpmObs;return p.tAvg>0?60/p.tAvg*p.bonus*p.caught*p.E:0}
+function rateAt(L){const c=C(),p=parts(L),p0=parts(levels());if(c.cpmObs>0)return p0.inc>0?c.cpmObs*p.inc/p0.inc:c.cpmObs;return p.tAvg>0?60/p.tAvg*p.bonus*p.caught*p.E*SPD():0}
 const rate=()=>rateAt(levels());
 function left(){const t=Date.parse(C().eventEnd||'');return isFinite(t)?(t-Date.now())/60000:Infinity}
 const payback=(cost,gain,r)=>r>0&&gain>0?cost/(r*gain):Infinity;
@@ -292,15 +325,15 @@ function eta(cost){if(!(cost>0))return'–';const need=cost-coins();if(need<=0)r
 const oreSum=(k,L)=>ORE_FX.reduce((a,[key,kk,per])=>a+(kk===k?per*(L[key]||0):0),0);
 const ORE_BASE={auto:10,gold:0,tap:1,field:8}; /* auto mine starts at 10% (your 34% = 10 + Bauble Bars 10 + Elf Employees 7.5 + Family Business 2.5 + Titan's Grip 4); tap starts at 1 and field at 8 (both fit your game stats); neither changes ore income */
 /* spawn time = (10s − seconds off) ÷ (1 + rate %): a base of 10s fits a reported 7.4s at −2.2s and +6% */
-function oreCalc(k,L){if(k==='T')return Math.max(.5,(10-oreSum('time',L))/(1+oreSum('rate',L)/100));if(k==='G')return 5;return ORE_BASE[k]+oreSum(k,L)}
+function oreCalc(k,L){if(k==='T')return Math.max(.5,(10-oreSum('time',L))/(1+oreSum('rate',L)/100));if(k==='G')return 5*(1+.05*(L['coin:snowy']||0));return ORE_BASE[k]+oreSum(k,L)+(k==='auto'&&C().corr?20:0)}
 function oreVal(k,L,L0=allLv()){const o=S.ov.res[k];if(o==null)return oreCalc(k,L);
  if(k==='T'){const B=o*(1+oreSum('rate',L0)/100)+oreSum('time',L0);return Math.max(.5,(B-oreSum('time',L))/(1+oreSum('rate',L)/100))}
- if(k==='G')return o;return o+oreCalc(k,L)-oreCalc(k,L0)}
+  if(k==='G')return o*oreCalc('G',L)/oreCalc('G',L0);return o+oreCalc(k,L)-oreCalc(k,L0)}
 /* auto mine rolls when an ore spawns and, with the field full, again when it is pushed off (this matched a 42-minute sample within 1%) */
 function ore(L,L0=allLv()){const c=S.res.cfg,T=oreVal('T',L,L0),a=clamp01(oreVal('auto',L,L0)/100),g=clamp01(oreVal('gold',L,L0)/100),G=oreVal('G',L,L0);
  const am=c.roll2==='no'?a:1-(1-a)**2,caught=am+(1-am)*clamp01(c.manual/100),E=1+g*(G-1);
- return{T,a,am,g,G,caught,E,tap:oreVal('tap',L,L0),field:oreVal('field',L,L0),perMin:60/T*caught*E}}
-const unl=()=>ORE_WAVE.filter(w=>waveNow()>=w).length;
+ return{T,a,am,g,G,caught,E,tap:oreVal('tap',L,L0),field:oreVal('field',L,L0),perMin:60/T*caught*E*SPD()}}
+const unl=()=>ORE_WAVE.filter((w,i)=>(i<4||C().corr)&&waveNow()>=w).length;
 const measured=()=>{const m=S.res.meas;return m&&Array.isArray(m.ph)&&m.per>0&&m.ph.some(v=>v>0)?m:null};
 /* ores an hour of each type: measured (scaled by how much ore income has changed since), else split evenly */
 const oreHour=(o,i)=>{const m=measured();return m?(m.ph[i]||0)*o.perMin/m.per:i<unl()?o.perMin*60/unl():0};
@@ -310,12 +343,14 @@ const held=i=>{const h=S.res.held[i]||[0,0];return(+h[0]||0)+(+h[1]||0)*ORES[i][
 /* ---------- coin model: +% bonuses add into one pot (the bonus the game shows), ×1.20s multiply it (the wiki doesn't say) ---------- */
 const coinPctSum=L=>COIN_FX.reduce((a,[k,p])=>a+p*(L[k]||0),0);
 const xOf=L=>(L['coin:gt']||0)+(L['boon:kr']||0);
+/* every × on coins: Golden Touch and King's Ransom 1.20, and in Corrupted 1.03 (snowflakes, Twisted Tools) and 1.05 (Holly Bars) */
+const cX=L=>1.2**xOf(L)*1.03**((L['snow:cxcoin']||0)+(L['coin:twisted']||0))*1.05**(L['res:hcoin']||0);
 /* the game's coin % is total income against base: (1 + bonuses) × 1.20 per ×1.20, so 618% = ×6.18 (this matched 618% exactly) */
 function coinPot(L,L0=allLv()){const o=S.ov.coin.P;if(o==null)return coinPctSum(L)/100;
- return o/100/1.2**xOf(L0)-1+(coinPctSum(L)-coinPctSum(L0))/100}
-const coinMult=(L,L0=allLv())=>(1+coinPot(L,L0))*1.2**xOf(L);
+ return o/100/cX(L0)-1+(coinPctSum(L)-coinPctSum(L0))/100}
+const coinMult=(L,L0=allLv())=>(1+coinPot(L,L0))*cX(L);
 const coinShown=(L,L0=allLv())=>coinMult(L,L0)*100;
-const coinCalcShown=L=>(1+coinPctSum(L)/100)*1.2**xOf(L)*100;
+const coinCalcShown=L=>(1+coinPctSum(L)/100)*cX(L)*100;
 
 /* ---------- buying and levels ---------- */
 function priceOf(k){const[t,id]=k.split(':'),L=allLv(),l=L[k];
@@ -354,7 +389,7 @@ function shell(){$('app')?.remove();const t=th();document.documentElement.datase
  <div class="tabs" role="group" aria-label="Calculator">${TABS.map(([k,l])=>`<button data-tab="${k}" aria-pressed="${C().tab===k}">${esc(k==='snow'?w(3):l)}</button>`).join('')}</div>
  <div class="skins"><label class="skin">Theme<select id="theme">${Object.entries(THEMES).map(([k,v])=>`<option value="${k}"${C().theme===k?' selected':''}>${esc(v.name)}</option>`).join('')}</select></label>
   <label class="skin">Currency<input id="word" value="${esc(word())}" placeholder="${esc(t.word)}" aria-label="Currency name, plural"></label>
-  <label class="skin"><input type="checkbox" id="corr"${C().corr?' checked':''}> Corrupted (after wave 100)</label></div>
+  <label class="skin"><input type="checkbox" id="corr"${C().corr?' checked':''}> Corrupted (after wave 100)</label>${C().corr?'<button class="ghost" data-corrreset="1">Start a Corrupted run: reset levels</button>':''}</div>
 </div></section>
 <div id="v-snow"${C().tab==='snow'?'':' hidden'}>
 <section class="band"><div class="wrap">
@@ -419,7 +454,7 @@ ${ovSection('res','Game stats',`Type a stat only if the game shows something dif
  <h2>Training tree</h2>
  <p class="sm" style="margin-top:0" id="tsum"></p>
  <div class="scroll"><table class="stack"><thead><tr><th>Upgrade</th><th>Level</th><th class="num">Next cost</th><th class="num">Cost to max</th><th class="num">Gain</th><th class="num">Per 10,000 coins</th><th class="num">Takes</th><th></th></tr></thead><tbody id="tree"></tbody></table></div>
- <p class="sm mute">Prices are from the event wiki and match all its totals. Tiers open at waves 6, 9, 13, 15, 18 and 22 (tiers 4–9), counted in rows of 3, 3, 3, 3, 3 then 4 in the wiki's order; the "Requires" upgrades lock until you have them. Your deepest wave is estimated from your fight stats unless you type it in below. The wiki doesn't list the effects of the last eight yet. Those eight are the Corrupted tiers (10 and 11): they only show when Corrupted is ticked at the top.</p>
+ <p class="sm mute">Prices are from the event wiki and match all its totals. Tiers open at waves 6, 9, 13, 15, 18 and 22 (tiers 4–9), counted in rows of 3, 3, 3, 3, 3 then 4 in the wiki's order; the "Requires" upgrades lock until you have them. Your deepest wave is estimated from your fight stats unless you type it in below. The last eight are the Corrupted tiers (10 and 11, opening at Corrupted waves 26 and 30): they only show when Corrupted is ticked at the top.</p>
 </div></section>
 ${elseSection('coin','coin')}
 ${ovSection('coin','Game stats',`The game's coin % is your total coin income against base: every +% bonus adds into one total, then Golden Touch and King's Ransom multiply it by 1.20 each. Type it only if the game shows something different from your levels; check your Jingle Bug level first, since it levels up by itself.`)}
@@ -473,6 +508,7 @@ ${ovSection('coin','Game stats',`The game's coin % is your total coin income aga
 <section class="band" style="padding-top:0"><div class="wrap">
  <h2>The enemy</h2>
  <p class="sm mute" style="margin-top:0">Type what its stats screen shows, or fill in the Snow King boss for any wave from the pattern in your boss readings. Your upgrades that lower enemy stats are already counted on the stats screen, so after you press Bought on one, these move to match. With nothing typed, the first Snow King you can't beat is used.</p>
+ <div id="fck"></div>
  <div class="skins" style="margin-bottom:10px"><label class="skin">Snow King at wave<input type="number" min="1" step="1" id="bossW" style="width:6em"></label><button class="ghost" data-boss="1">Fill in its stats</button><button class="ghost" data-boss="clear">Clear enemy</button></div>
  <div class="grid"><label>Which enemy (optional)<input data-en="label" placeholder="e.g. Wave 87 Snowman"></label>${ENEMY.map(([k,l])=>`<label>${esc(l)}<input type="number" min="0" step="any" data-en="${k}"></label>`).join('')}</div>
 </div></section>
@@ -519,7 +555,7 @@ function extToMax(e){if(extDone(e))return 0;if(e.pet)return e.cost;let s=0;for(l
 const petOdds=(id,L)=>Math.round(PETS[id].base*1.3**(L-2));
 function petInfo(id){const P=PETS[id],L=petLvl(id);if(L>=20)return'Level 20: maxed';let t=0;for(let l=L+1;l<=20;l++)t+=petOdds(id,l);
  return`Next level: 1 in ${fmt(petOdds(id,L+1),0)} per ${P.by}. To level 20: about ${fmt(t,0)} ${P.bys} on average`}
-function renderExt(){const L=allLv(),C0=gainCtx(L);$('ext').innerHTML=EXT.map(e=>{const k=(e.pet?'pet:':'snow:')+e.id;
+function renderExt(){const L=allLv(),C0=gainCtx(L);$('ext').innerHTML=EXT.filter(e=>e.pet||e.max>0).map(e=>{const k=(e.pet?'pet:':'snow:')+e.id;
  if(e.pet){const own=S.snow.pets[e.id].owned,P=PETS[e.id];return`<tr id="${rowId(k)}"><td class="nm">${esc(e.name)} <span class="sm mute">${esc(e.tag||'pet')}</span></td>
   <td>${own&&P?lvIn(k,petLvl(e.id),20,e.name,1):own?'Owned':'Not owned'}</td><td class="num">${own?'–':fmt(e.cost,0)}</td>
   <td class="sm mute">${esc(e.per)}${own&&P?`<br><b>Now: +${fmt(P.eff*petLvl(e.id),1)}${esc(P.unit)}</b><br>${esc(petInfo(e.id))}`:''}</td><td class="num">${!P?'–':own&&petLvl(e.id)>=20?'':esc(gainTxt(keyGain(k,C0))||'–')+(own?'<br><span class="sm mute">when it levels up</span>':'')}</td><td class="num">${own?'–':fmt(e.cost,0)}</td><td class="num" id="xe-${e.id}"></td>
@@ -563,20 +599,20 @@ setInterval(tick,1000);
 /* coins a minute, relative: the coin bonus, and game speed (attack speed sets it, so a run takes time in step with attack time) */
 const coinRate=(N,L)=>coinMult(N,L)/cbVal('atime',N,L);
 function refList(){const L=allLv(),o0=ore(L,L),m0=coinRate(L,L),f0=fight(L,L);
- return REF.map(r=>{const k='res:'+r.id,l=L[k],why=refWhy(r),lk=!!why,mx=l>=r.max,cost=refPrice(r,l),N={...L,[k]:l+1};
+  return REF.filter(r=>r.max>0).map(r=>{const k='res:'+r.id,l=L[k],why=refWhy(r),lk=!!why,mx=l>=r.max,cost=refPrice(r,l),N={...L,[k]:l+1};
   const og=mx||lk?0:gainOf(ore(N,L).perMin,o0.perMin),cg=mx||lk?0:coinRate(N,L)/m0-1,kind=og>1e-12?'ore':cg>1e-12?'coins':'',g=kind==='ore'?og:cg;
   let tm=0;for(let i=l;i<r.max;i++)tm+=refPrice(r,i);const bh=barsHour(r.bar,o0);
   const fg=mx||lk?0:fScore(k,L,f0);
   return{r,k,l,why,lk,mx,cost,g,kind,tm,fg,pf:fg>1e-12&&cost>0?fg/cost*100:NaN,per:kind&&cost>0?g/cost*100:NaN,takes:mx?'':bh>0?dur(cost/bh*3600):'–'}})}
 function renderRes(){if(!$('rshop'))return;const list=refList(),L=allLv(),o=ore(L,L),c=S.res.cfg,best=(a,kind)=>a.filter(x=>x.kind===kind&&isFinite(x.per)).sort((p,q)=>q.per-p.per)[0];
- $('rbest').innerHTML=Object.entries(BARS).map(([b,n])=>{const a=list.filter(x=>x.r.bar===b),bs=[best(a,'ore'),best(a,'coins')].filter(Boolean).map(x=>({x,g:x.g,what:x.kind})),bf=a.filter(x=>isFinite(x.pf)).sort((p,q)=>q.pf-p.pf)[0];if(bf)bs.push({x:bf,g:bf.fg,what:'fight strength'});
+ $('rbest').innerHTML=Object.entries(BARS).filter(([b])=>list.some(x=>x.r.bar===b)).map(([b,n])=>{const a=list.filter(x=>x.r.bar===b),bs=[best(a,'ore'),best(a,'coins')].filter(Boolean).map(x=>({x,g:x.g,what:x.kind})),bf=a.filter(x=>isFinite(x.pf)).sort((p,q)=>q.pf-p.pf)[0];if(bf)bs.push({x:bf,g:bf.fg,what:'fight strength'});
   return`<div class="card${bs.length?' top1':''}"><div class="sm"><b>Best for ${esc(n)}</b></div>${bs.length?bs.map(({x,g,what})=>`<div class="big">${esc(x.r.name)}</div><div>${pct(g)} ${what} for ${fmt(x.cost,0)}${x.takes&&x.takes!=='–'?` · takes ${esc(x.takes)}`:''}</div>`).join(''):`<div class="big">Nothing</div><div class="sm">Nothing left here raises income.</div>`}</div>`}).join('');
- $('rores').innerHTML=`<div><div class="sm mute">All ores</div><b class="big" style="font-size:22px">${fmt(ORES.reduce((a,x,i)=>a+oreHour(o,i),0),0)}</b><span class="sm"> /hour</span></div>`+ORES.map((x,i)=>i<unl()||measured()?`<div><div class="sm mute">${x[0]}</div><b class="big" style="font-size:22px">${fmt(oreHour(o,i),0)}</b><span class="sm"> /hour</span><div class="sm">${fmt(oreHour(o,i)/x[2],1)} bars/hour</div></div>`:`<div><div class="sm mute">${x[0]}</div><span class="sm">Not unlocked</span></div>`).join('');
+ $('rores').innerHTML=`<div><div class="sm mute">All ores</div><b class="big" style="font-size:22px">${fmt(ORES.reduce((a,x,i)=>a+oreHour(o,i),0),0)}</b><span class="sm"> /hour</span></div>`+ORES.map((x,i)=>i>3&&!C().corr?'':i<unl()||measured()?`<div><div class="sm mute">${x[0]}</div><b class="big" style="font-size:22px">${fmt(oreHour(o,i),0)}</b><span class="sm"> /hour</span><div class="sm">${fmt(oreHour(o,i)/x[2],1)} bars/hour</div></div>`:`<div><div class="sm mute">${x[0]}</div><span class="sm">Not unlocked</span></div>`).join('');
  $('rnote').textContent=`${fmt(o.T,2)}s between spawns; ${fmt(o.am*100,1)}% of ores auto mined${c.roll2==='no'?'':` (${fmt(o.a*100,1)}% a roll, two rolls each)`}${c.manual>0?`, ${fmt(o.caught*100,1)}% with your tapping`:''}; each ore worth ×${fmt(o.E,3)} on average with golden ones. ${measured()?'Ore numbers use your measured sample.':'Spawns are split evenly between the ore types you have unlocked until you measure them (Game stats, below).'}`;
  $('rshop').innerHTML=list.map(x=>`<tr id="${rowId(x.k)}"${x.lk&&!x.mx?' style="opacity:.5"':''}><td class="nm">${esc(x.r.name)} <span class="sm mute">${esc(x.r.eff)}${x.lk&&!x.mx?' · '+esc(x.why):''}</span></td><td class="sm">${esc(BARS[x.r.bar])}</td><td>${lvIn(x.k,x.l,x.r.max,x.r.name)}</td>
   <td class="num">${x.mx?'–':x.lk?'locked':fmt(x.cost,0)}</td><td class="num">${x.mx?'–':fmt(x.tm,0)}</td><td class="num">${[x.kind?pct(x.g)+' '+x.kind:'',x.fg>1e-12?pct(x.fg)+' fights':''].filter(Boolean).join(', ')||(x.mx?'':'–')}</td><td class="num">${isFinite(x.per)?fmt(x.per*100,2)+'%':''}</td><td class="num">${esc(x.takes)}</td><td>${buyBtn(x.k,x.mx,x.lk)}</td></tr>`).join('');
  renderElse('res','ore')}
-function renderHeld(){if(!$('rheld'))return;const sp=S.res.samp;$('rheld').innerHTML=ORES.map((o,i)=>{const h=S.res.held[i];return`<tr><td class="nm">${o[0]} <span class="sm mute">${o[2]} per bar</span></td>
+function renderHeld(){if(!$('rheld'))return;const sp=S.res.samp;$('rheld').innerHTML=ORES.map((o,i)=>{const h=S.res.held[i];return i>3&&!C().corr?'':`<tr><td class="nm">${o[0]} <span class="sm mute">${o[2]} per bar</span></td>
  <td><input class="w-c" type="number" min="0" step="1" data-held="${i}:0" value="${esc(h[0]||0)}" aria-label="${o[0]}"></td><td><input class="w-c" type="number" min="0" step="1" data-held="${i}:1" value="${esc(h[1]||0)}" aria-label="${o[0]} bars"></td>
  <td class="num">${sp?fmt(sp.start[i],0)+' ores':'–'}</td></tr>`}).join('');$('rsamp').textContent=sampleText()}
 function sampleText(){const sp=S.res.samp,m=measured();
@@ -595,10 +631,11 @@ function sample(k){const r=S.res,per=ore(allLv()).perMin;
    armor takes its value off each hit before crits (the wiki's rule for the Obelisk); hit chance = 100% − (dodge − accuracy);
    attack time = base − seconds off − attack speed, never under the game's 0.4s cap; lifesteal heals amount% of a hit, chance% of the time ---------- */
 const cbSum=(k,L)=>CB_FX.reduce((a,[key,kk,per])=>a+(kk===k?per*(L[key]||0):0),0);
-function cbCalc(k,L){if(k==='atime')return Math.max(.4,CB_BASE.atime+cbSum('atime',L)-cbSum('aspd',L));return CB_BASE[k]+cbSum(k,L)}
+const cbMul=(k,L)=>CB_MUL.reduce((a,[key,kk,m])=>kk===k?a*m**(L[key]||0):a,1);
+function cbCalc(k,L){if(k==='atime')return Math.max(.4,CB_BASE.atime+cbSum('atime',L)-cbSum('aspd',L));return(CB_BASE[k]+cbSum(k,L))*cbMul(k,L)}
 function cbVal(k,L,L0=allLv()){const o=S.ov.combat[k];if(o==null)return cbCalc(k,L);
  if(k==='atime'){const B=o+cbSum('aspd',L0)-cbSum('atime',L0);return Math.max(.4,B+cbSum('atime',L)-cbSum('aspd',L))}
- return o+cbCalc(k,L)-cbCalc(k,L0)}
+ return(o/cbMul(k,L0)+cbSum(k,L)-cbSum(k,L0))*cbMul(k,L)}
 /* the enemy's screen already shows your cuts to its stats, so later buys move it from there */
 function enemyAt(L,L0=allLv()){const e=S.fight.enemy,d=k=>cbSum(k,L)-cbSum(k,L0),n=(k,v)=>e[k]==null?v:+e[k];
  return{hp:n('hp',0),atk:Math.max(0,n('atk',0)+d('eatk')),arm:Math.max(0,n('arm',0)+d('earm')),acc:n('acc',0),dodge:n('dodge',0),crit:n('crit',0),cd:Math.max(1,n('cd',1.5)+d('ecd')),regen:n('regen',0),time:Math.max(.05,n('time',0)+d('etime')),coins:n('coins',0)}}
@@ -623,7 +660,7 @@ function runKit(L){const P=Object.fromEntries(OV.combat.map(([k])=>[k,cbVal(k,L)
    if(row)log.push(row)}
   return{cl:dead?w-2:RUN_CAP,dead}};
  return{P,cut,play}}
-function waveRun(L){const K=runKit(L),key=JSON.stringify([K.P,K.cut,runN]);
+function waveRun(L){const K=runKit(L),key=JSON.stringify([K.P,K.cut,runN,ES()]);
  if(RW.has(key))return RW.get(key);if(RW.size>400)RW.clear();
  const rand=seeded(4242),ends=[],by={},N=runN;
  for(let r=0;r<N;r++){const{cl,dead}=K.play(rand);ends.push(cl);if(dead)by[dead]=(by[dead]||0)+1}
@@ -668,16 +705,21 @@ function fScore(k,L,f0){if(!f0.ok)return 0;const f1=fight({...L,[k]:(L[k]||0)+1}
 const runSecs=W=>{let s=0;for(let w=1;w<=W;w++)s+=4.5+.17*w;return s};
 const MOB=w=>4*(1+Math.floor((w-1)/25)/4);
 function coinRun(){const n=Math.max(1,Math.floor(bestWave(allLv())/5)),L=allLv(),m=coinMult(L,L);let coins=0;for(let i=1;i<=n;i++)coins+=(14*MOB(5*i)+BOSS(5*i).coins)*m;
- const spd=cbVal('atime',L)/.99;return{n,coins,m,spd,mins:runSecs(5*n)*spd/60}}
+ const spd=cbVal('atime',L)/.99;return{n,coins,m,spd,mins:runSecs(5*n)*spd/60/SPD()}}
 const cpmUse=()=>{const c=S.coin.cfg;if(+c.cpm>0)return+c.cpm;const r=coinRun();return r.coins/r.mins};
 const CUR={sf:()=>w(2),snow:()=>w(2),res:k=>BARS[RD(k.split(':')[1]).bar],coin:()=>'Christmas Coins'};
-function cbKeys(){return[...new Set(CB_FX.map(f=>f[0]))]}
+function cbKeys(){return[...new Set([...CB_FX,...CB_MUL].map(f=>f[0]))].filter(k=>keyMax(k)>0)}
 function fightRows(){const L=allLv(),f0=fight(L,L);fightRows.w0=null;return cbKeys().filter(k=>!(k.startsWith('coin:')&&tLocked(TD(k.slice(5))))).map(k=>{const t=k.split(':')[0],l=L[k]||0,max=keyMax(k),mx=l>=max,off=t==='pet'&&!l;
  const g=mx||!f0.ok?0:fScore(k,L,f0),f1=mx||!f0.ok?null:fight({...L,[k]:l+1},L),cost=priceOf(k);
  const w0=fightRows.w0??(fightRows.w0=bestWave(L));
  return{k,t,l,max,mx,g,cost,wv:mx?0:bestWave({...L,[k]:l+1})-w0,dps:f1?gainOf(f1.dps,f0.dps):0,tough:f1&&isFinite(f0.ttd)?(isFinite(f1.ttd)?f1.ttd/f0.ttd-1:BIG):0,cur:CUR[t]?CUR[t](k):t==='boon'?'boon pick':''}})}
 const tm=x=>x===Infinity?'never':dur(x);
-function renderFight(){if(!$('fsum'))return;const L=allLv(),f=fight(L,L),P=f.P;
+function renderCk(L){const el=$('fck');if(!el)return;if(!C().corr){el.innerHTML='';return}const e=ES(),R=S.fight.ck||[],ca=cbSum('eatk',L),cr=cbSum('earm',L);
+ el.innerHTML='<div class="card" style="margin-bottom:14px"><div class="sm"><b>Corrupted enemy growth</b></div><p class="sm" style="margin:4px 0 8px">Corrupted enemies get stronger faster than in the normal run, and the wiki doesn\u2019t say by how much. Type a Snow King\u2019s stats screen in Corrupted (two or more waves, far apart, fit best) and every enemy in the wave-by-wave runs follows them. '+
+  (e?'Fitted from '+e.n+' reading'+(e.n>1?'s':'')+': health '+fmt(e.hA,0)+' + '+fmt(e.hB,1)+' a wave, attack '+fmt(e.aA,1)+' + '+fmt(e.aB,2)+' a wave (before your cuts); the normal run is 120 + 36 and 8 + 1.6.':'<b>No readings yet, so enemies grow at the normal rate and runs will look deeper than they are.</b>')+'</p>'+
+  (R.length?'<table class="stack" style="margin-bottom:8px"><thead><tr><th class="num">Wave</th><th class="num">Health</th><th class="num">Attack (as shown now)</th><th class="num">Armor (as shown now)</th><th class="num">Model at that wave</th><th></th></tr></thead><tbody>'+R.map((r,i)=>{const b=BOSS(r.w);return'<tr><td class="num">'+r.w+'</td><td class="num">'+(r.hp!=null?fmt(r.hp,1):'–')+'</td><td class="num">'+(r.atk!=null?fmt(Math.max(0,r.atk+ca),2):'–')+'</td><td class="num">'+(r.arm!=null?fmt(Math.max(0,r.arm+cr),0):'–')+'</td><td class="num sm">'+fmt(b.hp,1)+' / '+fmt(Math.max(0,b.atk+ca),2)+' / '+fmt(Math.max(0,b.arm+cr),0)+'</td><td><button class="ghost" data-ck="'+i+'">Remove</button></td></tr>'}).join('')+'</tbody></table>':'')+
+  '<div class="skins"><label class="skin">Wave<input type="number" min="1" step="1" id="ckW" style="width:5em"></label><label class="skin">Max health<input type="number" min="0" step="any" id="ckH" style="width:7em"></label><label class="skin">Attack damage<input type="number" min="0" step="any" id="ckA" style="width:6em"></label><label class="skin">Armor<input type="number" min="0" step="any" id="ckR" style="width:5em"></label><button data-ck="add">Add Snow King reading</button></div></div>'}
+function renderFight(){if(!$('fsum'))return;const L=allLv(),f=fight(L,L),P=f.P;renderCk(L);
  document.querySelectorAll('[data-en]').forEach(i=>{if(document.activeElement!==i)i.value=i.dataset.en==='label'?S.fight.label:S.fight.enemy[i.dataset.en]??''});
  const card=(t,b,sm='')=>`<div class="card"><div class="sm"><b>${t}</b></div><div class="big">${b}</div><div class="sm">${sm}</div></div>`;
  const bw=bestWave(L),bb=Math.floor(bw/5)*5,nb=bb+5,fn=fight(L,L,N=>bossShown(nb,N)),wn=winChance(fn),wc=winChance(f);
@@ -859,7 +901,7 @@ const boonGain=(id,C0)=>keyGain('boon:'+id,C0);
 const gainTxt=g=>[g.cg>1e-12?pct(g.cg)+' coins':'',g.og>1e-12?pct(g.og)+' ore':'',g.fg>1e-12?pct(g.fg)+' fight strength'+(g.wv>0?` (+${g.wv} waves)`:''):''].filter(Boolean).join(', ');
 function renderBoon(){if(!$('blist'))return;const L=allLv(),C0=gainCtx(L),B=S.boon,goal=B.goal,lv=id=>L['boon:'+id],G={};
  {const bw=Math.max(0,Math.floor((waveNow()-1)/5)),gu=S.res.lv.boon||0,have=BOONS.reduce((a,b)=>a+(B.lv[b.id]||0),0);
-  $('bcount').innerHTML=`<b>Boon picks earned: about ${bw+gu}</b>: one for each boss wave you've cleared once (${bw}, up to wave ${waveNow()}${waveTyped()?'':', estimated'}) plus ${gu} from the Gem Bar upgrade Unlock a Boon. You have ${have} boon level${have===1?'':'s'} entered.`}
+  $('bcount').innerHTML=C().corr?`<b>Boon picks earned: about ${5+2*bw+gu}</b>: 5 to start Corrupted, two for each boss wave you've cleared once (${bw}, up to wave ${waveNow()}${waveTyped()?'':', estimated'}) and ${gu} from the Gem Bar upgrade Unlock a Boon.`:`<b>Boon picks earned: about ${bw+gu}</b>: one for each boss wave you've cleared once (${bw}, up to wave ${waveNow()}${waveTyped()?'':', estimated'}) plus ${gu} from the Gem Bar upgrade Unlock a Boon.`;$('bcount').innerHTML+=` You have ${have} boon level${have===1?'':'s'} entered.`}
  const gain=id=>G[id]??(G[id]=boonGain(id,C0));
  const gtxt=id=>{const b=BD(id);if(lv(id)>=b.max)return'maxed';return gainTxt(gain(id))||(id==='bellows'?'faster refining (not modelled)':id==='mgrit'||id==='veins'?'no income or fight change':'nothing modelled')};
  document.querySelectorAll('[data-pick]').forEach(sel=>{const i=+sel.dataset.pick;sel.innerHTML='<option value="">–</option>'+RAR.map(r=>`<optgroup label="${r}">${BOONS.filter(b=>b.rar===r).map(b=>`<option value="${b.id}"${B.pick[i]===b.id?' selected':''}${lv(b.id)>=b.max?' disabled':''}>${esc(b.name)}${lv(b.id)?' (Lv '+lv(b.id)+(lv(b.id)>=b.max?', maxed':'')+')':''}</option>`).join('')}</optgroup>`).join('')});
@@ -946,6 +988,10 @@ function importBackup(){const raw=$('io').value.trim(),msg=$('iomsg'),m=raw.matc
 /* ---------- drawing and events ---------- */
 function renderAll(){renderShop();renderResults();renderExt();renderBudget();renderPlan();renderRes();renderHeld();renderCoin();renderBoon();renderFight();renderOver();renderOv();tick()}
 function redraw(){shell();renderAll()}
+/* a new Corrupted run: the game keeps Snowflake Auto Catch and Gem Bar upgrades (the wiki), everything else starts again */
+function corrReset(){const c=C(),gem=Object.fromEntries(REF.filter(r=>r.bar==='gem').map(r=>[r.id,S.res.lv[r.id]||0])),oa=S.ov.snow.auto;
+ S=build({cfg:{tab:c.tab,theme:c.theme,words:c.words,eventEnd:c.eventEnd,corr:1,hz:c.hz,manual:c.manual,planN:c.planN},snow:{lv:{auto:S.snow.lv.auto||0}},res:{lv:gem,cfg:{roll2:S.res.cfg.roll2,manual:S.res.cfg.manual}},
+  fight:{ck:S.fight.ck||[]},ov:{snow:oa!=null?{auto:oa}:{},res:{},coin:{},combat:{}}});redraw();save()}
 function go(k){const tab=tabOf(k);C().tab=tab;TABS.forEach(([t])=>$('v-'+t).hidden=t!==tab);document.querySelectorAll('[data-tab]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.tab===tab));
  const row=$(rowId(k));if(row){row.scrollIntoView({block:'center',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});row.classList.remove('flash');void row.offsetWidth;row.classList.add('flash')}save()}
 /* typing stores the value; leaving the box (or a spinner click) redraws */
@@ -963,7 +1009,7 @@ function edit(t){const d=t.dataset;
  else return false;save();return true}
 document.addEventListener('input',e=>{const t=e.target;if(t.tagName==='SELECT'||t.id==='theme')return;edit(t)});
 document.addEventListener('change',e=>{const t=e.target;
- if(t.id==='corr'){C().corr=t.checked?1:0;renderAll();save();return}
+  if(t.id==='corr'){C().corr=t.checked?1:0;applyMode(C().corr);redraw();$('corr').focus();save();return}
  if(t.id==='theme'){C().theme=t.value;redraw();$('theme').focus();save();return}
  if(t.id==='word'){const c=C();c.words={...(c.words||{}),[c.theme]:t.value.trim()};redraw();$('word').focus();save();return}
  if(edit(t))renderAll()});
@@ -974,6 +1020,10 @@ document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)r
  if(d.go)go(d.go);
  if(d.sim)runSim();
  if(d.run)showRun();
+ if(d.corrreset){if(!t.dataset.armed){t.dataset.armed=1;t.textContent='Press again: everything but Auto catch and Gem Bars goes back to 0';return}corrReset()}
+ if(d.ck){if(d.ck==='add'){const g=id=>{const v=$(id).value;return v===''||!isFinite(+v)?NaN:+v},wv=Math.round(g('ckW'));if(!(wv>0))return;const L=allLv(),r={w:wv};
+   if(isFinite(g('ckH')))r.hp=g('ckH');if(isFinite(g('ckA')))r.atk=g('ckA')-cbSum('eatk',L);if(isFinite(g('ckR')))r.arm=g('ckR')-cbSum('earm',L);S.fight.ck=[...(S.fight.ck||[]).filter(x=>x.w!==wv),r].sort((a,b)=>a.w-b.w)}
+  else S.fight.ck.splice(+d.ck,1);renderAll();save()}
  if(d.simlog!==undefined&&simRes){simRes.sel=+d.simlog;simRes.open=true;renderSim();const lg=$('osimlog');if(lg)lg.scrollIntoView({block:'nearest'})}
  if(d.samp)sample(d.samp);
  if(d.boss){if(d.boss==='clear'){S.fight.enemy={};S.fight.label=''}else{const wv=Math.round(+$('bossW').value);if(!(wv>0))return;const b=bossShown(wv,allLv());S.fight.enemy=Object.fromEntries(ENEMY.map(([k])=>[k,rnd(b[k])]));S.fight.label='Wave '+wv+' Snow King'}renderAll();save()}
