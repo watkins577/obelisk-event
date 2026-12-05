@@ -100,7 +100,7 @@ const PETS={jingle:{base:400,eff:5,unit:'% coin income',by:'monster kill',bys:'m
 const ORES=[['Baubles',10,10,'bauble'],['Cookies',40,8,'cookie'],['Gingerbread',70,7,'ginger'],['Sleigh Bells',110,5,'sleigh'],['Holly',200,5,'holly']]; /* Holly: Corrupted only, from wave 51 */
 const BARS={gem:'Gem Bars',bauble:'Bauble Bars',cookie:'Cookie Bars',ginger:'Gingerbread Bars',sleigh:'Sleigh Bell Bars',holly:'Holly Bars'};
 /* refinery upgrades, paid in bars: prices round(level 0 price × 1.4^level), which matches all 21 of the wiki's totals */
-const REF=[['boon','gem','Unlock a Boon','one more Boon',5,[10,15,20,25,30]],['gatk','gem','Attack damage','+5 attack damage',10,2],['ghp','gem','Max health','+15 max health',10,3],
+const REF=[['boon','gem','Unlock a Boon','one more Boon',5,[10,15,20,25,30,40,50,60,70,80]],['gatk','gem','Attack damage','+5 attack damage',10,2],['ghp','gem','Max health','+15 max health',10,3],
  ['gcoin','gem','Coin income','+20% coin income',5,3],['gls','gem','Lifesteal chance','+0.3% lifesteal chance',10,5],['gem','gem','Resource spawn rate','+3% resource spawn rate',10,7],['gref','gem','Auto Gem Bar refining','unlocks it',1,[10]],
  ['btap','bauble','Resource tap damage','+1 resource tap damage',10,2],['bauto','bauble','Resource auto mine','+1% resource auto mine',12,4],['batk','bauble','Attack damage','+1 attack damage',15,3],
  ['bhp','bauble','Max health','+4 max health',15,2],['bref','bauble','Auto Bauble Bar refining','unlocks it',1,[10]],
@@ -147,10 +147,12 @@ const TRAIN=[
 /* the last two Training tiers (10 and 11) only open in Corrupted, after wave 100 */
 const CORR=new Set(['krampus','twisted','song','yule','hat','snowy','coat','hcook']);TRAIN.forEach(t=>{if(CORR.has(t.id))t.corr=1});
 /* Corrupted mode (the wiki's Events page): 1.3× event speed, +20% resource auto mine, 5 boons to start and 2 a boss, and these caps raised */
-const CMAX={'sf:gold':25,'sf:gm':20,'sf:rb':20,'sf:rm':20,'snow:atk':30,'snow:tap':30,'snow:hp':35,'res:bauto':18,'res:batk':20,'res:bhp':20,'res:catk':15,'res:ccoin':15,'res:gcrit':20,'res:sarm':15,'res:sreg':15,'coin:vit':99};
+const CMAX={'res:boon':10,'res:gatk':15,'res:ghp':15,'res:gcoin':10,'sf:gold':25,'sf:gm':20,'sf:rb':20,'sf:rm':20,'snow:atk':30,'snow:tap':30,'snow:hp':35,'res:bauto':18,'res:batk':20,'res:bhp':20,'res:catk':15,'res:ccoin':15,'res:gcrit':20,'res:sarm':15,'res:sreg':15,'coin:vit':99};
 const MODE_ALL=[...SNOW.map(d=>['sf:'+d.id,d]),...EXT.filter(e=>!e.pet).map(e=>['snow:'+e.id,e]),...REF.map(r=>['res:'+r.id,r]),...TRAIN.map(t=>['coin:'+t.id,t])];MODE_ALL.forEach(([k,d])=>d.max0=d.max);
 /* Corrupted-only upgrades have no levels outside it, which hides them */
-function applyMode(c){MODE_ALL.forEach(([k,d])=>d.max=d.corr&&!c?0:c&&CMAX[k]?CMAX[k]:d.max0)}
+function applyMode(c){MODE_ALL.forEach(([k,d])=>d.max=d.corr&&!c?0:c&&CMAX[k]?CMAX[k]:d.max0);
+ /* Bauble Bar tap damage gives +2 a level in Corrupted (seen in the game; the wiki still says +1) */
+ REF.find(r=>r.id==='btap').eff=c?'+2 resource tap damage':'+1 resource tap damage'}
 /* 1.3× event speed: counted for fights (so coins come 1.3× as fast); whether it speeds snowflakes and ore isn't known, so those are left alone (a measured rate covers it either way) */
 const SPD=()=>C().corr?1.3:1;
 const OTHER={jugg:'gt',gt:'jugg',bers:'exec',exec:'bers'};
@@ -339,7 +341,7 @@ function eta(cost){if(!(cost>0))return'–';const need=cost-coins();if(need<=0)r
 const oreSum=(k,L)=>ORE_FX.reduce((a,[key,kk,per])=>a+(kk===k?per*(L[key]||0):0),0);
 const ORE_BASE={auto:10,gold:0,tap:1,field:8}; /* auto mine starts at 10% (your 34% = 10 + Bauble Bars 10 + Elf Employees 7.5 + Family Business 2.5 + Titan's Grip 4); tap starts at 1 and field at 8 (both fit your game stats); neither changes ore income */
 /* spawn time = (10s − seconds off) ÷ (1 + rate %): a base of 10s fits a reported 7.4s at −2.2s and +6% */
-function oreCalc(k,L){if(k==='T')return Math.max(.5,(10-oreSum('time',L))/(1+oreSum('rate',L)/100));if(k==='G')return 5*(1+.05*(L['coin:snowy']||0));return ORE_BASE[k]+oreSum(k,L)+(k==='auto'&&C().corr?20:0)}
+function oreCalc(k,L){if(k==='T')return Math.max(.5,(10-oreSum('time',L))/(1+oreSum('rate',L)/100));if(k==='G')return 5*(1+.05*(L['coin:snowy']||0));return ORE_BASE[k]+oreSum(k,L)+(k==='auto'&&C().corr?20:0)+(k==='tap'&&C().corr?(L['res:btap']||0):0)}
 function oreVal(k,L,L0=allLv()){const o=S.ov.res[k];if(o==null)return oreCalc(k,L);
  if(k==='T'){const B=o*(1+oreSum('rate',L0)/100)+oreSum('time',L0);return Math.max(.5,(B-oreSum('time',L))/(1+oreSum('rate',L)/100))}
   if(k==='G')return o*oreCalc('G',L)/oreCalc('G',L0);return o+oreCalc(k,L)-oreCalc(k,L0)}
