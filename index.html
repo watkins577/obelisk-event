@@ -149,6 +149,7 @@ const CMAX={'sf:gold':25,'sf:gm':20,'sf:rb':20,'sf:rm':20,'snow:atk':30,'snow:ta
 const MODE_ALL=[...SNOW.map(d=>['sf:'+d.id,d]),...EXT.filter(e=>!e.pet).map(e=>['snow:'+e.id,e]),...REF.map(r=>['res:'+r.id,r]),...TRAIN.map(t=>['coin:'+t.id,t])];MODE_ALL.forEach(([k,d])=>d.max0=d.max);
 /* Corrupted-only upgrades have no levels outside it, which hides them */
 function applyMode(c){MODE_ALL.forEach(([k,d])=>d.max=d.corr&&!c?0:c&&CMAX[k]?CMAX[k]:d.max0)}
+/* 1.3× event speed: counted for fights (so coins come 1.3× as fast); whether it speeds snowflakes and ore isn't known, so those are left alone (a measured rate covers it either way) */
 const SPD=()=>C().corr?1.3:1;
 const OTHER={jugg:'gt',gt:'jugg',bers:'exec',exec:'bers'};
 /* what raises ore income, wherever it's bought (key = tab:id; pet levels count while owned) */
@@ -182,7 +183,7 @@ const CB_FX=[['snow:atk','atk',2],['res:gatk','atk',5],['res:batk','atk',1],['re
   /* Corrupted */
   ['coin:krampus','arm',2],['coin:song','atk',4],['coin:song','eatk',-2],['coin:yule','regen',.5],['coin:hat','dodge',.5],['coin:coat','atk',5],['coin:coat','cd',.1],['coin:hcook','regen',1],['coin:hcook','lsc',.1],
   ['res:barm','arm',1],['res:chp','hp',6],['res:gweary','eatk',-1],['res:sdodge','dodge',.5],['res:hatk','atk',3],['res:hhp','hp',8]];
-/* × upgrades multiply the stat once everything else is added (per level, so 1.02× at level 3 is 1.02³; the wiki doesn't say whether they stack like that) */
+/* × upgrades multiply the stat once everything else is added, adding up per level: 1.02× at level 2 is ×1.04 (how you read it in the game) */
 const CB_MUL=[['snow:cxhp','hp',1.02],['snow:cxatk','atk',1.02],['coin:krampus','hp',1.05],['coin:yule','atk',1.03],['coin:hat','hp',1.1],['res:hmhp','hp',1.05]];
 /* starting values, fitted to a stats screen at known levels: every stat matched, and attack time is plain seconds off: each 0.01 attack speed is 0.01s off. Fits both stats-screen readings: 2s − 0.4 − 0.61s = 0.99s and 2s − 0.4 − 1.18s = 0.42s */
 const CB_BASE={hp:90,atk:8,atime:2,crit:10,cd:2,arm:2,regen:0,dodge:5,acc:0,lsc:0,lsa:10};
@@ -313,7 +314,7 @@ function parts(lv){const lv0=levels(),a=clamp01(snowVal('auto',lv,lv0)/100),caug
 function analyse(){const lv=levels(),now=parts(lv);
  return{now,list:SNOW.map(d=>{const l=lv[d.id],mx=l>=d.max,cost=snowPrice(d,l),gain=mx?0:gainOf(parts({...lv,[d.id]:l+1}).inc,now.inc);return{d,mx,cost,gain,per:mx?NaN:cost>0?gain/cost*1000:NaN}})}}
 /* snowflakes a minute at levels L (1 per catch); a typed rate is scaled by how much income changes */
-function rateAt(L){const c=C(),p=parts(L),p0=parts(levels());if(c.cpmObs>0)return p0.inc>0?c.cpmObs*p.inc/p0.inc:c.cpmObs;return p.tAvg>0?60/p.tAvg*p.bonus*p.caught*p.E*SPD():0}
+function rateAt(L){const c=C(),p=parts(L),p0=parts(levels());if(c.cpmObs>0)return p0.inc>0?c.cpmObs*p.inc/p0.inc:c.cpmObs;return p.tAvg>0?60/p.tAvg*p.bonus*p.caught*p.E:0}
 const rate=()=>rateAt(levels());
 function left(){const t=Date.parse(C().eventEnd||'');return isFinite(t)?(t-Date.now())/60000:Infinity}
 const payback=(cost,gain,r)=>r>0&&gain>0?cost/(r*gain):Infinity;
@@ -332,7 +333,7 @@ function oreVal(k,L,L0=allLv()){const o=S.ov.res[k];if(o==null)return oreCalc(k,
 /* auto mine rolls when an ore spawns and, with the field full, again when it is pushed off (this matched a 42-minute sample within 1%) */
 function ore(L,L0=allLv()){const c=S.res.cfg,T=oreVal('T',L,L0),a=clamp01(oreVal('auto',L,L0)/100),g=clamp01(oreVal('gold',L,L0)/100),G=oreVal('G',L,L0);
  const am=c.roll2==='no'?a:1-(1-a)**2,caught=am+(1-am)*clamp01(c.manual/100),E=1+g*(G-1);
- return{T,a,am,g,G,caught,E,tap:oreVal('tap',L,L0),field:oreVal('field',L,L0),perMin:60/T*caught*E*SPD()}}
+ return{T,a,am,g,G,caught,E,tap:oreVal('tap',L,L0),field:oreVal('field',L,L0),perMin:60/T*caught*E}}
 const unl=()=>ORE_WAVE.filter((w,i)=>(i<4||C().corr)&&waveNow()>=w).length;
 const measured=()=>{const m=S.res.meas;return m&&Array.isArray(m.ph)&&m.per>0&&m.ph.some(v=>v>0)?m:null};
 /* ores an hour of each type: measured (scaled by how much ore income has changed since), else split evenly */
@@ -343,8 +344,8 @@ const held=i=>{const h=S.res.held[i]||[0,0];return(+h[0]||0)+(+h[1]||0)*ORES[i][
 /* ---------- coin model: +% bonuses add into one pot (the bonus the game shows), ×1.20s multiply it (the wiki doesn't say) ---------- */
 const coinPctSum=L=>COIN_FX.reduce((a,[k,p])=>a+p*(L[k]||0),0);
 const xOf=L=>(L['coin:gt']||0)+(L['boon:kr']||0);
-/* every × on coins: Golden Touch and King's Ransom 1.20, and in Corrupted 1.03 (snowflakes, Twisted Tools) and 1.05 (Holly Bars) */
-const cX=L=>1.2**xOf(L)*1.03**((L['snow:cxcoin']||0)+(L['coin:twisted']||0))*1.05**(L['res:hcoin']||0);
+/* every × on coins: Golden Touch and King's Ransom 1.20 each, and in Corrupted 1.03 a level (snowflakes, Twisted Tools) and 1.05 a level (Holly Bars), adding up per level like the stat ones */
+const cX=L=>1.2**xOf(L)*(1+.03*(L['snow:cxcoin']||0))*(1+.03*(L['coin:twisted']||0))*(1+.05*(L['res:hcoin']||0));
 /* the game's coin % is total income against base: (1 + bonuses) × 1.20 per ×1.20, so 618% = ×6.18 (this matched 618% exactly) */
 function coinPot(L,L0=allLv()){const o=S.ov.coin.P;if(o==null)return coinPctSum(L)/100;
  return o/100/cX(L0)-1+(coinPctSum(L)-coinPctSum(L0))/100}
@@ -631,7 +632,7 @@ function sample(k){const r=S.res,per=ore(allLv()).perMin;
    armor takes its value off each hit before crits (the wiki's rule for the Obelisk); hit chance = 100% − (dodge − accuracy);
    attack time = base − seconds off − attack speed, never under the game's 0.4s cap; lifesteal heals amount% of a hit, chance% of the time ---------- */
 const cbSum=(k,L)=>CB_FX.reduce((a,[key,kk,per])=>a+(kk===k?per*(L[key]||0):0),0);
-const cbMul=(k,L)=>CB_MUL.reduce((a,[key,kk,m])=>kk===k?a*m**(L[key]||0):a,1);
+const cbMul=(k,L)=>CB_MUL.reduce((a,[key,kk,m])=>kk===k?a*(1+(m-1)*(L[key]||0)):a,1);
 function cbCalc(k,L){if(k==='atime')return Math.max(.4,CB_BASE.atime+cbSum('atime',L)-cbSum('aspd',L));return(CB_BASE[k]+cbSum(k,L))*cbMul(k,L)}
 function cbVal(k,L,L0=allLv()){const o=S.ov.combat[k];if(o==null)return cbCalc(k,L);
  if(k==='atime'){const B=o+cbSum('aspd',L0)-cbSum('atime',L0);return Math.max(.4,B+cbSum('atime',L)-cbSum('aspd',L))}
