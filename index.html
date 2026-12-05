@@ -827,15 +827,17 @@ function simCands(){const L=allLv(),out=[];
  REF.forEach(r=>{const k='res:'+r.id;if(r.bar!=='gem'&&L[k]<r.max&&!refWhy(r))out.push(k)});
  TRAIN.forEach(t=>{const k='coin:'+t.id;if(L[k]<t.max&&!tLocked(t)&&(C().corr||!CORR.has(t.id)))out.push(k)});
  return out.filter(k=>priceOf(k)>0)}
-/* the rule the simulation buys by: fight strength per price, with an income buy worth half of what its extra income
-   would buy over the next 8 hours (it decides again after every buy) at the average fight-per-price of that currency's buys now;
+/* the rule the simulation buys by: fight strength per price, with an income buy worth what its extra income
+   would buy over the rest of the plan at the average fight-per-price of that currency's buys now (it decides again after every buy).
+   Counting only the next 8 hours at half worth, as it used to, meant slow income like snowflakes was never bought in a week's plan;
+   tried on a save that reached wave 29, a week of buying this way ended about 33 waves deeper;
    each currency's best buy waits for its own income. 'force' (the buy being tried first) takes its currency's place until it's bought */
 function simPick(W,Rt,rem,force){const L=allLv(),f0=fight(L,L),m0=coinRate(L,L),o0=ore(L,L).perMin,lv0=levels(),s0=rateAt(lv0),by={};
  const cs=simCands().map(k=>{const cur=SIM_CUR(k),price=priceOf(k),N={...L,[k]:(L[k]||0)+1},[t,id]=k.split(':');
   const fg=Math.max(0,Math.min(5,fScore(k,L,f0)||0)),cg=coinRate(N,L)/m0-1,og=gainOf(ore(N,L).perMin,o0),sg=t==='sf'?gainOf(rateAt({...lv0,[id]:lv0[id]+1}),s0):0;
   return{k,cur,price,fg,cg:cg>1e-12?cg:0,og:og>1e-12&&og<BIG?og:0,sg:sg>1e-12&&sg<BIG?sg:0}});
  const mu={},mn={};cs.forEach(x=>{if(x.fg>0){mu[x.cur]=(mu[x.cur]||0)+x.fg/x.price;mn[x.cur]=(mn[x.cur]||0)+1}});for(const c in mu)mu[c]/=mn[c];
- const hz=Math.min(rem,8),inc=(cur,g)=>g>0&&mu[cur]>0?.5*mu[cur]*g*(Rt[cur]||0)*hz:0;
+ const inc=(cur,g)=>g>0&&mu[cur]>0?mu[cur]*g*(Rt[cur]||0)*rem:0;
  cs.forEach(x=>{x.v=x.fg+inc('coin',x.cg)+inc('sf',x.sg)+ORES.reduce((a,o)=>a+inc(o[3],x.og),0);x.s=x.v/x.price});
  for(const x of cs){if(!(x.v>0))continue;const b=by[x.cur];if(!b||x.s>b.s)by[x.cur]=x}
  if(force){const p=priceOf(force);if(p>0)by[SIM_CUR(force)]={k:force,cur:SIM_CUR(force),price:p}}
