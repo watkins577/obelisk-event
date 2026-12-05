@@ -193,20 +193,22 @@ const CB_BASE={hp:90,atk:8,atime:2,crit:10,cd:2,arm:2,regen:0,dodge:5,acc:0,lsc:
    Armor Shred, Ice Plating and Gingerbread Leech are taken off; coins go 113, 151, 189 (+38 every 25 waves, steps taken at 26 and 51) */
 const BOSS=w=>{const b={hp:36*w+84,atk:1.6*w+6,arm:Math.floor((w+15)/4),acc:10,dodge:5,crit:10,cd:2.5,regen:0,time:1.2,coins:18+6*Math.floor((w-1)/25)},e=ES();
  if(e){const x=w-1;b.hp=Math.max(1,e.hA+e.hB*x);b.atk=e.aA+e.aB*x;b.arm=eArm(e,x)}return b};
-/* Corrupted enemies grow faster, by amounts the wiki doesn't give, so they're fitted to Snow Kings you read in Corrupted (stored before your cuts).
-   Health and attack are fitted as a straight line from wave 1 (one reading keeps wave 1 where it is in the normal run); armor keeps 1 per 4 waves
-   with an offset from one reading, or a straight line from two. Normal enemies keep their size against the Snow King (an Elf has 12/120 of its health) */
+/* Corrupted enemies grow faster. Your wave 5 and 10 Snow Kings (360 and 660 health, 7 and 19 attack, 2 and 4 armor after your cuts) give
+   health 120 × (1 + 0.5 a wave after the first), attack 8 × (1 + 0.3 a wave) and 1 armor per 2 waves, against 0.3, 0.2 and 1 per 4 in the normal run.
+   Snow Kings you type in Corrupted (stored before your cuts) replace that: health and attack as a straight line from wave 1 (one reading keeps
+   wave 1 at 120 and 8), armor 1 per 2 waves with an offset from one reading, or a straight line from two. Normal enemies keep their size against the Snow King (an Elf has 12/120 of its health) */
 let esMemo=['',null];
 function ES(){if(!C().corr)return null;const R=(S.fight.ck||[]).filter(r=>r.w>0),key=JSON.stringify(R);if(esMemo[0]===key)return esMemo[1];
+ const CG={h:.5,a:.3};
  const fit=(k,A0,g)=>{const P=R.filter(r=>isFinite(r[k])).map(r=>[r.w-1,r[k]]);if(!P.length)return[A0,A0*g];
   const xs=new Set(P.map(p=>p[0]));if(xs.size<2){const[x,y]=P[0];return x>0?[A0,(y-A0)/x]:[y,y*g]}
   const n=P.length,mx=P.reduce((a,p)=>a+p[0],0)/n,my=P.reduce((a,p)=>a+p[1],0)/n,b=P.reduce((a,p)=>a+(p[0]-mx)*(p[1]-my),0)/P.reduce((a,p)=>a+(p[0]-mx)**2,0);return[my-b*mx,b]};
- let e=null;if(R.length){const[hA,hB]=fit('hp',120,.3),[aA,aB]=fit('atk',8,.2),A=R.filter(r=>isFinite(r.arm)).map(r=>[r.w-1,r.arm]);let ka=0,kb=0,lin=0;
+ let e={hA:120,hB:120*CG.h,aA:8,aB:8*CG.a,ka:0,kb:0,lin:0,n:0};if(R.length){const[hA,hB]=fit('hp',120,CG.h),[aA,aB]=fit('atk',8,CG.a),A=R.filter(r=>isFinite(r.arm)).map(r=>[r.w-1,r.arm]);let ka=0,kb=0,lin=0;
   if(A.length&&new Set(A.map(p=>p[0])).size>1){[ka,kb]=(()=>{const n=A.length,mx=A.reduce((a,p)=>a+p[0],0)/n,my=A.reduce((a,p)=>a+p[1],0)/n,b=A.reduce((a,p)=>a+(p[0]-mx)*(p[1]-my),0)/A.reduce((a,p)=>a+(p[0]-mx)**2,0);return[my-b*mx,b]})();lin=1}
-  else if(A.length)ka=A[0][1]-Math.floor(A[0][0]/4)-4;
+  else if(A.length)ka=A[0][1]-Math.floor(A[0][0]/2)-4;
   e={hA,hB,aA,aB,ka,kb,lin,n:R.length}}
  esMemo=[key,e];return e}
-const eArm=(e,x)=>e.lin?Math.round(e.ka+e.kb*x):Math.floor(x/4)+4+e.ka; /* coins before the coin bonus: the screen's 113/151/189 are these ×6.3 */
+const eArm=(e,x)=>e.lin?Math.round(e.ka+e.kb*x):Math.floor(x/2)+4+e.ka; /* coins before the coin bonus: the screen's 113/151/189 are these ×6.3 */
 /* normal enemies, read from a recorded run (waves 73–85), before your cuts. Health = base × (1 + 0.3 per wave after the first)
    (the Snow King's 36w + 84 is the same rule with a base of 120), attack = base × (1 + 0.2 per wave after the first),
    armor = 1 per 4 waves + extra. w is how often each turns up: about 1 enemy in 14 is a Mimic (9–10 in the ~130 from waves 38–85) */
@@ -286,7 +288,13 @@ const keyEff=k=>{const[t,id]=k.split(':');return t==='snow'||t==='pet'?ED(id).pe
 /* Training tiers (wiki: "Tiers are unlocked at certain waves") are the rows of the wiki's tree: 1, 2, 4, 4, 4, then 4 a row
    (Vitality; Strength, Swiftness; Toughness to Precision; Elf Employees to Ferocity, tier 4; Footwork to Weary Enemies; the two choices; ...) */
 const TIER_WAVE=[0,0,0,0,6,9,13,15,18,22,26,30],TIER={};TRAIN.forEach((t,i)=>TIER[t.id]=i<1?1:i<3?2:i<7?3:Math.floor((i-7)/4)+4);
-const REQ={jugg:[['foot','grit'],10],gt:[['foot','grit'],10],bers:[['blood','weary'],10],exec:[['blood','weary'],10],qstep:[['gba','dows'],5],fam:[['gba','dows'],5],
+/* the unlock route (from the game): Vitality opens Strength and Swiftness; 5 levels open the upgrades directly below
+   (Strength: Toughness and Prospector, Swiftness: Keen Eye and Precision), and so on down the rows; a choice needs 10 in either upgrade above it,
+   and taking one opens the two upgrades below it; after that, 5 in the upgrade above */
+const REQ={str:[['vit'],1],swift:[['vit'],1],tough:[['str'],5],prosp:[['str'],5],keen:[['swift'],5],prec:[['swift'],5],
+  elf:[['tough'],5],shiny:[['prosp'],5],shred:[['keen'],5],fero:[['prec'],5],foot:[['elf'],5],grit:[['shiny'],5],blood:[['shred'],5],weary:[['fero'],5],
+  gba:[['jugg','gt'],1],dows:[['jugg','gt'],1],recov:[['bers','exec'],1],ice:[['bers','exec'],1],
+  jugg:[['foot','grit'],10],gt:[['foot','grit'],10],bers:[['blood','weary'],10],exec:[['blood','weary'],10],qstep:[['gba','dows'],5],fam:[['gba','dows'],5],
  lblade:[['recov','ice'],5],eoc:[['recov','ice'],5],bigger:[['qstep'],5],knuck:[['fam'],5],psap:[['lblade'],5],leech:[['eoc'],5],krampus:[['bigger'],5],twisted:[['knuck'],5],
  song:[['psap'],5],yule:[['leech'],5],hat:[['krampus'],5],snowy:[['twisted'],5],coat:[['song'],5],hcook:[['yule'],5]};
 /* the deepest wave you've reached: typed, or the Snow King you'd stop at (one past the deepest you beat on average) */
@@ -457,7 +465,7 @@ ${ovSection('res','Game stats',`Type a stat only if the game shows something dif
  <h2>Training tree</h2>
  <p class="sm" style="margin-top:0" id="tsum"></p>
  <div class="scroll"><table class="stack"><thead><tr><th>Upgrade</th><th>Level</th><th class="num">Next cost</th><th class="num">Cost to max</th><th class="num">Gain</th><th class="num">Per 10,000 coins</th><th class="num">Takes</th><th></th></tr></thead><tbody id="tree"></tbody></table></div>
- <p class="sm mute">Prices are from the event wiki and match all its totals. Tiers open at waves 6, 9, 13, 15, 18 and 22 (tiers 4–9), counted in the rows of the wiki's tree (1, 2, 4, then 4 a row); the "Requires" upgrades lock until you have them. Your deepest wave is estimated from your fight stats unless you type it in below. The last eight are the Corrupted tiers (10 and 11, opening at Corrupted waves 26 and 30): they only show when Corrupted is ticked at the top.</p>
+ <p class="sm mute">Prices are from the event wiki and match all its totals. Tiers open at waves 6, 9, 13, 15, 18 and 22 (tiers 4–9), counted in the rows of the wiki's tree (1, 2, 4, then 4 a row); each upgrade also needs the one above it: Vitality opens Strength and Swiftness, then 5 levels open the next row down, a choice needs 10 in either upgrade above it, and taking one opens the two below it. Your deepest wave is estimated from your fight stats unless you type it in below. The last eight are the Corrupted tiers (10 and 11, opening at Corrupted waves 26 and 30): they only show when Corrupted is ticked at the top.</p>
 </div></section>
 ${elseSection('coin','coin')}
 ${ovSection('coin','Game stats',`The game's coin % is your total coin income against base: every +% bonus adds into one total, then Golden Touch and King's Ransom multiply it by 1.20 each. Type it only if the game shows something different from your levels; check your Jingle Bug level first, since it levels up by itself.`)}
@@ -718,8 +726,8 @@ function fightRows(){const L=allLv(),f0=fight(L,L);fightRows.w0=null;return cbKe
  return{k,t,l,max,mx,g,cost,wv:mx?0:bestWave({...L,[k]:l+1})-w0,dps:f1?gainOf(f1.dps,f0.dps):0,tough:f1&&isFinite(f0.ttd)?(isFinite(f1.ttd)?f1.ttd/f0.ttd-1:BIG):0,cur:CUR[t]?CUR[t](k):t==='boon'?'boon pick':''}})}
 const tm=x=>x===Infinity?'never':dur(x);
 function renderCk(L){const el=$('fck');if(!el)return;if(!C().corr){el.innerHTML='';return}const e=ES(),R=S.fight.ck||[],ca=cbSum('eatk',L),cr=cbSum('earm',L);
- el.innerHTML='<div class="card" style="margin-bottom:14px"><div class="sm"><b>Corrupted enemy growth</b></div><p class="sm" style="margin:4px 0 8px">Corrupted enemies get stronger faster than in the normal run, and the wiki doesn\u2019t say by how much. Type a Snow King\u2019s stats screen in Corrupted (two or more waves, far apart, fit best) and every enemy in the wave-by-wave runs follows them. '+
-  (e?'Fitted from '+e.n+' reading'+(e.n>1?'s':'')+': health '+fmt(e.hA,0)+' + '+fmt(e.hB,1)+' a wave, attack '+fmt(e.aA,1)+' + '+fmt(e.aB,2)+' a wave (before your cuts); the normal run is 120 + 36 and 8 + 1.6.':'<b>No readings yet, so enemies grow at the normal rate and runs will look deeper than they are.</b>')+'</p>'+
+ el.innerHTML='<div class="card" style="margin-bottom:14px"><div class="sm"><b>Corrupted enemy growth</b></div><p class="sm" style="margin:4px 0 8px">Corrupted enemies get stronger faster than in the normal run. Type a Snow King\u2019s stats screen in Corrupted (two or more waves, far apart, fit best) and every enemy in the wave-by-wave runs follows them. '+
+  (e.n?'Fitted from '+e.n+' reading'+(e.n>1?'s':'')+': health '+fmt(e.hA,0)+' + '+fmt(e.hB,1)+' a wave, attack '+fmt(e.aA,1)+' + '+fmt(e.aB,2)+' a wave (before your cuts); the normal run is 120 + 36 and 8 + 1.6.':'Using your wave 5 and 10 Snow Kings until you add your own: health 120 + 60 a wave, attack 8 + 2.4 a wave (before your cuts) and 1 armor per 2 waves; the normal run is 120 + 36, 8 + 1.6 and 1 per 4. Readings from later waves will check whether it keeps growing like this.')+'</p>'+
   (R.length?'<table class="stack" style="margin-bottom:8px"><thead><tr><th class="num">Wave</th><th class="num">Health</th><th class="num">Attack (as shown now)</th><th class="num">Armor (as shown now)</th><th class="num">Model at that wave</th><th></th></tr></thead><tbody>'+R.map((r,i)=>{const b=BOSS(r.w);return'<tr><td class="num">'+r.w+'</td><td class="num">'+(r.hp!=null?fmt(r.hp,1):'–')+'</td><td class="num">'+(r.atk!=null?fmt(Math.max(0,r.atk+ca),2):'–')+'</td><td class="num">'+(r.arm!=null?fmt(Math.max(0,r.arm+cr),0):'–')+'</td><td class="num sm">'+fmt(b.hp,1)+' / '+fmt(Math.max(0,b.atk+ca),2)+' / '+fmt(Math.max(0,b.arm+cr),0)+'</td><td><button class="ghost" data-ck="'+i+'">Remove</button></td></tr>'}).join('')+'</tbody></table>':'')+
   '<div class="skins"><label class="skin">Wave<input type="number" min="1" step="1" id="ckW" style="width:5em"></label><label class="skin">Max health<input type="number" min="0" step="any" id="ckH" style="width:7em"></label><label class="skin">Attack damage<input type="number" min="0" step="any" id="ckA" style="width:6em"></label><label class="skin">Armor<input type="number" min="0" step="any" id="ckR" style="width:5em"></label><button data-ck="add">Add Snow King reading</button></div></div>'}
 function renderFight(){if(!$('fsum'))return;const L=allLv(),f=fight(L,L),P=f.P;renderCk(L);
