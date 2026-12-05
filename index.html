@@ -465,6 +465,10 @@ ${ovSection('coin','Game stats',`The game's coin % is your total coin income aga
  <h1>How do you do in a fight?</h1>
  <p class="mute" style="margin:6px 0 0">Type the enemy you want to beat from its stats screen, and your own stats under Game stats. Every upgrade that helps in fights, on any tab, is then ranked by how much stronger it makes you.</p>
  <div class="bests" id="fsum" style="margin-top:18px"></div>
+ <h2 style="margin-top:24px">Watch one run</h2>
+ <p class="sm mute" style="margin-top:0">Plays a single run from wave 1 with what you have now, buying nothing, and lists every fight: who you met and your health before and after. Each press is a fresh random run, so you can see how much luck moves it.</p>
+ <p><button data-run="1">Play a run</button></p>
+ <div id="frun"></div>
 </div></section>
 <section class="band" style="padding-top:0"><div class="wrap">
  <h2>The enemy</h2>
@@ -604,22 +608,34 @@ const bossShown=(w,L)=>{const b=BOSS(w);return{...b,atk:Math.max(0,b.atk+cbSum('
    your health carried through, healing by regen while walking (a wave takes 4.5s + 0.17s × its number, scaled by attack time) and by lifesteal.
    Enemies swing first, as the recording showed. 60 runs with a fixed seed, so numbers don't flicker and one more level compares like with like */
 const RUN_N=60,RUN_CAP=400,RW=new Map();let runN=RUN_N; /* the plan simulation uses fewer runs per check, to stay quick */
-function waveRun(L){const P=Object.fromEntries(OV.combat.map(([k])=>[k,cbVal(k,L)])),cut={atk:cbSum('eatk',L),arm:cbSum('earm',L),cd:cbSum('ecd',L),time:cbSum('etime',L)},key=JSON.stringify([P,cut,runN]);
- if(RW.has(key))return RW.get(key);if(RW.size>400)RW.clear();
- let seed=4242;const rand=()=>{seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
+const seeded=seed=>()=>{seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
+function runKit(L){const P=Object.fromEntries(OV.combat.map(([k])=>[k,cbVal(k,L)])),cut={atk:cbSum('eatk',L),arm:cbSum('earm',L),cd:cbSum('ecd',L),time:cbSum('etime',L)};let rand=Math.random;
  const pT=Math.max(.4,P.atime),cp=clamp01(P.crit/100),ls=clamp01(P.lsc/100),cd=Math.max(1,P.cd);
  const duel=(E,ph)=>{const pHit=clamp01(1-(E.dodge-P.acc)/100),eHit=clamp01(1-(P.dodge-E.acc)/100),pB=Math.max(0,P.atk-E.arm),eB=Math.max(0,E.atk-P.arm),ce=clamp01(E.crit/100);
   let eh=E.hp,t=0,tp=0,te=0;while(t<120){const ea=te<=tp,nt=ea?te:tp,dt=nt-t;ph=Math.min(P.hp,ph+P.regen*dt);eh=Math.min(E.hp,eh+E.reg*dt);t=nt;
    if(ea){if(rand()<eHit)ph-=eB*(rand()<ce?E.cd:1);if(ph<=0)return[0,t];te+=E.time}
    else{if(rand()<pHit){const d=pB*(rand()<cp?cd:1);eh-=d;if(rand()<ls)ph=Math.min(P.hp,ph+d*P.lsa/100)}if(eh<=0)return[ph,t];tp+=pT}}return[0,t]};
- const ends=[],by={};
- const N=runN;for(let r=0;r<N;r++){let ph=P.hp,w=1,dead=null;
-  for(;w<=RUN_CAP&&!dead;w++){const boss=w%5===0,n=boss?3:3,walk=(4.5+.17*w)*pT/.99/n;let last=0;
+ /* one run from wave 1; with a log, each wave's fights go in it */
+ const play=(rf,log)=>{rand=rf;let ph=P.hp,w=1,dead=null;
+  for(;w<=RUN_CAP&&!dead;w++){const row=log&&{w,start:0,fights:[]};const boss=w%5===0,n=boss?3:3,walk=(4.5+.17*w)*pT/.99/n;let last=0;
    for(let i=0;i<n;i++){let E;if(boss&&i===n-1)E={...bossShown(w,L),name:'Snow King',reg:0};else{let x=rand()*MOBW,m=MOBS[0];for(const q of MOBS){if((x-=q.w)<0){m=q;break}}E=mobAt(m,w,cut)}
-    ph=Math.min(P.hp,ph+P.regen*Math.max(0,walk-last));const[h,t]=duel(E,ph);last=t;if(h<=0){dead=E.name;break}ph=h}}
-  const cl=dead?w-2:RUN_CAP;ends.push(cl);if(dead)by[dead]=(by[dead]||0)+1}
+    ph=Math.min(P.hp,ph+P.regen*Math.max(0,walk-last));if(row&&!i)row.start=ph;const[h,t]=duel(E,ph);last=t;if(row)row.fights.push({name:E.name,from:ph,to:Math.max(0,h),t});if(h<=0){dead=E.name;break}ph=h}
+   if(row)log.push(row)}
+  return{cl:dead?w-2:RUN_CAP,dead}};
+ return{P,cut,play}}
+function waveRun(L){const K=runKit(L),key=JSON.stringify([K.P,K.cut,runN]);
+ if(RW.has(key))return RW.get(key);if(RW.size>400)RW.clear();
+ const rand=seeded(4242),ends=[],by={},N=runN;
+ for(let r=0;r<N;r++){const{cl,dead}=K.play(rand);ends.push(cl);if(dead)by[dead]=(by[dead]||0)+1}
  ends.sort((a,b)=>a-b);const q=p=>ends[Math.min(N-1,Math.floor(p*N))];
  const res={med:q(.5),lo:q(.1),hi:q(.9),mean:ends.reduce((a,b)=>a+b,0)/N,by};RW.set(key,res);return res}
+/* one random run, wave by wave, for the Combat tab */
+function showRun(){const K=runKit(allLv()),log=[],{cl,dead}=K.play(seeded(Math.random()*2**31|0),log),mx=K.P.hp,hp=v=>fmt(v,0),pc=v=>fmt(100*v/mx,0)+'%';
+ const last=log[log.length-1],kill=last&&last.fights[last.fights.length-1];
+ const head='<p>'+(dead?'This run cleared wave <b>'+cl+'</b>, then a <b>'+esc(dead)+'</b> killed you on wave '+(cl+1)+' (you went into that fight on '+hp(kill.from)+' of '+hp(mx)+' health).':'This run cleared every wave up to '+RUN_CAP+'.')+
+  ' Lowest health after a fight before that: '+(()=>{let lo=mx,at=0;for(const r of log)for(const f of r.fights)if(f.to>0&&f.to<lo){lo=f.to;at=r.w}return hp(lo)+' ('+pc(lo)+') on wave '+at})()+'.</p>';
+ const rows=log.map(r=>'<tr'+(r.w%5?'':' style="font-weight:600"')+'><td class="num">'+r.w+'</td><td class="num">'+hp(r.start)+'</td><td>'+r.fights.map(f=>esc(f.name)+' <span class="sm mute">'+(f.to>0?'→ '+hp(f.to):'killed you')+' · '+fmt(f.t,1)+'s</span>').join(', ')+'</td><td class="num">'+(r.fights[r.fights.length-1].to>0?hp(r.fights[r.fights.length-1].to)+' <span class="sm mute">'+pc(r.fights[r.fights.length-1].to)+'</span>':'–')+'</td></tr>').reverse().join('');
+ $('frun').innerHTML=head+'<p class="sm mute">Latest wave first; Snow King waves in bold. Health in a fight’s note is what you had left after it, and the time is how long it took.</p><div class="scroll" style="max-height:480px;overflow:auto"><table class="stack"><thead><tr><th class="num">Wave</th><th class="num">Health in</th><th>Fights</th><th class="num">Health out</th></tr></thead><tbody>'+rows+'</tbody></table></div>'}
 /* deepest wave a typical run clears (half your runs get further) */
 function bestWave(L){return waveRun(L).med}
 /* Snow Kings come every 5 waves */
@@ -957,6 +973,7 @@ document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)r
  if(d.tab){C().tab=d.tab;TABS.forEach(([k])=>$('v-'+k).hidden=k!==d.tab);document.querySelectorAll('[data-tab]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.tab===d.tab));save()}
  if(d.go)go(d.go);
  if(d.sim)runSim();
+ if(d.run)showRun();
  if(d.simlog!==undefined&&simRes){simRes.sel=+d.simlog;simRes.open=true;renderSim();const lg=$('osimlog');if(lg)lg.scrollIntoView({block:'nearest'})}
  if(d.samp)sample(d.samp);
  if(d.boss){if(d.boss==='clear'){S.fight.enemy={};S.fight.label=''}else{const wv=Math.round(+$('bossW').value);if(!(wv>0))return;const b=bossShown(wv,allLv());S.fight.enemy=Object.fromEntries(ENEMY.map(([k])=>[k,rnd(b[k])]));S.fight.label='Wave '+wv+' Snow King'}renderAll();save()}
