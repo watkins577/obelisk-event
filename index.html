@@ -114,7 +114,9 @@ const REF=[['boon','gem','Unlock a Boon','one more Boon',5,[10,15,20,25,30]],['g
   ['barm','bauble','Armor','+1 armor',15,10,1],['chp','cookie','Max health','+6 max health',8,12,1],['gweary','ginger','Enemy attack','−1 enemy attack damage',10,15,1],['sdodge','sleigh','Dodge','+0.5% dodge',15,8,1],
   ['hatk','holly','Attack damage','+3 attack damage',15,5,1],['hhp','holly','Max health','+8 max health',12,6,1],['htap','holly','Resource tap damage','+4 resource tap damage',10,4,1],
   ['hcoin','holly','Coin income ×','1.05× coin income',10,10,1],['hmhp','holly','Max health ×','1.05× max health',5,15,1],['href','holly','Auto Holly Bar refining','unlocks it',1,[10],1]
-].map(([id,bar,name,eff,max,c,corr])=>({id,bar,name,eff,max,costs:Array.isArray(c)?c:null,base:Array.isArray(c)?0:c,corr}));
+].map(([id,bar,name,eff,max,c,corr])=>({id,bar,name,eff,max,costs:Array.isArray(c)?c:null,base:Array.isArray(c)?0:c,corr}))
+ /* each bar's upgrades together, in bar order, with its auto refining last */
+ .map((r,i)=>({r,i})).sort((a,b)=>{const O=['gem','bauble','cookie','ginger','sleigh','holly'],ar=x=>/ref$/.test(x.r.id)?1:0;return O.indexOf(a.r.bar)-O.indexOf(b.r.bar)||ar(a)-ar(b)||a.i-b.i}).map(x=>x.r);
 /* Training tree (Christmas Coins): prices match all 35 of the wiki's totals */
 const TRAIN=[
  ['vit','Vitality','+4 max health',30,40,1.15],['str','Strength','+1 attack damage',20,80,1.15],['swift','Swiftness','+0.02 attack speed',20,110,1.2],
@@ -281,9 +283,9 @@ function allLv(){const L={};SNOW.forEach(d=>L['sf:'+d.id]=S.snow.lv[d.id]||0);
 const keyMax=k=>{const[t,id]=k.split(':');return t==='sf'?SD(id).max:t==='snow'?ED(id).max:t==='pet'?(PETS[id]?20:1):t==='res'?RD(id).max:t==='boon'?BD(id).max:TD(id).max};
 const keyName=k=>{const[t,id]=k.split(':');return t==='sf'?SD(id).name:t==='snow'||t==='pet'?ED(id).name:t==='res'?BARS[RD(id).bar].replace(/s$/,'')+': '+RD(id).name:t==='boon'?BD(id).name+' (boon)':TD(id).name};
 const keyEff=k=>{const[t,id]=k.split(':');return t==='snow'||t==='pet'?ED(id).per:t==='res'?RD(id).eff:t==='coin'?TD(id).eff:t==='boon'?BD(id).eff+(BD(id).max>1?' per level':''):''};
-/* Training tiers (wiki: "Tiers are unlocked at certain waves"): rows of 3, 3, 3, 3, 3 then 4s, in the wiki's order.
-   This fits every tier the wiki names (Miner's Grit 5, the forced choice in row 6, Family Business 8, Bauble Knuckles 9, Corrupted 10 and 11). */
-const TIER_WAVE=[0,0,0,0,6,9,13,15,18,22,26,30],TIER={};TRAIN.forEach((t,i)=>TIER[t.id]=i<15?Math.floor(i/3)+1:Math.floor((i-15)/4)+6);
+/* Training tiers (wiki: "Tiers are unlocked at certain waves") are the rows of the wiki's tree: 1, 2, 4, 4, 4, then 4 a row
+   (Vitality; Strength, Swiftness; Toughness to Precision; Elf Employees to Ferocity, tier 4; Footwork to Weary Enemies; the two choices; ...) */
+const TIER_WAVE=[0,0,0,0,6,9,13,15,18,22,26,30],TIER={};TRAIN.forEach((t,i)=>TIER[t.id]=i<1?1:i<3?2:i<7?3:Math.floor((i-7)/4)+4);
 const REQ={jugg:[['foot','grit'],10],gt:[['foot','grit'],10],bers:[['blood','weary'],10],exec:[['blood','weary'],10],qstep:[['gba','dows'],5],fam:[['gba','dows'],5],
  lblade:[['recov','ice'],5],eoc:[['recov','ice'],5],bigger:[['qstep'],5],knuck:[['fam'],5],psap:[['lblade'],5],leech:[['eoc'],5],krampus:[['bigger'],5],twisted:[['knuck'],5],
  song:[['psap'],5],yule:[['leech'],5],hat:[['krampus'],5],snowy:[['twisted'],5],coat:[['song'],5],hcook:[['yule'],5]};
@@ -455,7 +457,7 @@ ${ovSection('res','Game stats',`Type a stat only if the game shows something dif
  <h2>Training tree</h2>
  <p class="sm" style="margin-top:0" id="tsum"></p>
  <div class="scroll"><table class="stack"><thead><tr><th>Upgrade</th><th>Level</th><th class="num">Next cost</th><th class="num">Cost to max</th><th class="num">Gain</th><th class="num">Per 10,000 coins</th><th class="num">Takes</th><th></th></tr></thead><tbody id="tree"></tbody></table></div>
- <p class="sm mute">Prices are from the event wiki and match all its totals. Tiers open at waves 6, 9, 13, 15, 18 and 22 (tiers 4–9), counted in rows of 3, 3, 3, 3, 3 then 4 in the wiki's order; the "Requires" upgrades lock until you have them. Your deepest wave is estimated from your fight stats unless you type it in below. The last eight are the Corrupted tiers (10 and 11, opening at Corrupted waves 26 and 30): they only show when Corrupted is ticked at the top.</p>
+ <p class="sm mute">Prices are from the event wiki and match all its totals. Tiers open at waves 6, 9, 13, 15, 18 and 22 (tiers 4–9), counted in the rows of the wiki's tree (1, 2, 4, then 4 a row); the "Requires" upgrades lock until you have them. Your deepest wave is estimated from your fight stats unless you type it in below. The last eight are the Corrupted tiers (10 and 11, opening at Corrupted waves 26 and 30): they only show when Corrupted is ticked at the top.</p>
 </div></section>
 ${elseSection('coin','coin')}
 ${ovSection('coin','Game stats',`The game's coin % is your total coin income against base: every +% bonus adds into one total, then Golden Touch and King's Ransom multiply it by 1.20 each. Type it only if the game shows something different from your levels; check your Jingle Bug level first, since it levels up by itself.`)}
@@ -920,11 +922,11 @@ function renderBoon(){if(!$('blist'))return;const L=allLv(),C0=gainCtx(L),B=S.bo
  $('blist').innerHTML=BOONS.map(b=>`<tr id="${rowId('boon:'+b.id)}"><td class="nm">${esc(b.name)}</td><td class="sm">${b.rar}</td><td>${lvIn('boon:'+b.id,lv(b.id),b.max,b.name)}</td><td class="sm mute">${esc(b.eff)}</td><td class="num">${esc(gtxt(b.id))}</td></tr>`).join('')}
 
 /* ---------- read-only: upgrades on other tabs that raise this tab's income ---------- */
-function renderElse(tab,what){const el=$('else-'+tab);if(!el)return;const L=allLv(),keys=[...new Set(what==='ore'?ORE_FX.map(f=>f[0]):[...COIN_FX.map(f=>f[0]),'boon:kr',...CB_FX.filter(f=>f[1]==='atime'||f[1]==='aspd').map(f=>f[0])])].filter(k=>tabOf(k)!==tab);
+function renderElse(tab,what){const el=$('else-'+tab);if(!el)return;const L=allLv(),keys=[...new Set(what==='ore'?ORE_FX.map(f=>f[0]):[...COIN_FX.map(f=>f[0]),'boon:kr',...CB_FX.filter(f=>f[1]==='atime'||f[1]==='aspd').map(f=>f[0])])].filter(k=>tabOf(k)!==tab&&keyMax(k)>0);
  const val=N=>what==='ore'?ore(N,L).perMin:coinRate(N,L),base=val(L),TN=Object.fromEntries(TABS);
- el.innerHTML=keys.map(k=>{const t=k.split(':')[0],l=L[k],max=keyMax(k),mx=l>=max,off=t==='pet'&&!l,g=mx?0:gainOf(val({...L,[k]:l+1}),base);
+ el.innerHTML=keys.map(k=>{const t=k.split(':')[0],l=L[k],max=keyMax(k),mx=l>=max,off=t==='pet'&&!l,lk=t==='coin'?tWhy(TD(k.slice(5))):t==='res'?refWhy(RD(k.slice(4))):'',g=mx?0:gainOf(val({...L,[k]:l+1}),base);
   return`<tr><td class="nm">${esc(keyName(k))} <span class="sm mute">${esc(keyEff(k))}</span></td><td class="sm">${TN[tabOf(k)]}${t==='pet'?' (levels by itself)':''}</td>
-  <td class="num">${off?'not owned':l+' / '+max}</td><td class="num">${mx?'maxed':g>0?pct(g)+' '+(what==='ore'?'ore':'coins')+(off?' if bought':''):'none'}</td><td><button class="ghost" data-go="${k}">Go to it</button></td></tr>`}).join('')}
+  <td class="num">${off?'not owned':l+' / '+max}</td><td class="num">${mx?'maxed':g>0?pct(g)+' '+(what==='ore'?'ore':'coins')+(off?' if bought':''):'none'}${lk&&!mx?'<br><span class="sm mute">locked: '+esc(lk)+'</span>':''}</td><td><button class="ghost" data-go="${k}">Go to it</button></td></tr>`}).join('')}
 
 /* ---------- game stats (overrides) ---------- */
 const ovCalc=(tab,k)=>tab==='combat'?cbCalc(k,allLv()):tab==='snow'?snowCalc(k,levels()):tab==='res'?oreCalc(k,allLv()):coinCalcShown(allLv());
