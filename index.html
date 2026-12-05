@@ -602,7 +602,7 @@ function renderPlan(){if(!$('plan'))return;const n=Math.max(1,Math.min(100,Math.
  const last=P[P.length-1],tot=P.reduce((a,x)=>a+x.p,0),end=Date.parse(C().eventEnd||'');
  $('plansum').textContent=(last?`After these ${P.length} buys: income ${isFinite(last.mult)?'×'+fmt(last.mult,2)+' of now':'about '+fmt(P.end.r,1)+'/min'}, costing ${fmt(tot,0)} ${w(2)} in total${isFinite(last.t)?`, done in about ${dur(last.t*60)}`:''}.`:'')
   +(P.cut&&last?` Then stop: the remaining upgrades wouldn't pay for themselves before the event ends (${new Date(end).toLocaleString([],{weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}), so spend the rest on other things.`:'')}
-setInterval(renderPlan,20000);
+setInterval(()=>{if(!simBusy)renderPlan()},20000);
 function tick(){if(!$('wallet'))return;const r=rate(),T=left();
  $('wallet').textContent=(r>0?`About ${fmt(coins(),0)} ${w(2)} now, earning ${fmt(r,1)}/min${C().cpmObs>0?'':' (estimated)'}.`:`No ${w(1)} income yet: nothing is auto-caught. Buy Auto catch first.`)
   +(isFinite(T)?(T>0?` The event ends in ${dur(T*60)}.`:' The event has ended.'):'');
@@ -610,7 +610,7 @@ function tick(){if(!$('wallet'))return;const r=rate(),T=left();
  EXT.forEach(e=>{const el=$('xe-'+e.id);if(el)el.textContent=extDone(e)?(e.pet?'Owned':'Maxed'):eta(e.pet?e.cost:extPrice(e,S.snow.ext[e.id]||0))});
  if($('rsamp')&&S.res.samp)$('rsamp').textContent=sampleText();
  document.querySelectorAll('[data-eta]').forEach(el=>{const t=eta(+el.dataset.eta);el.textContent=t==='Ready now'?'You can afford it now':t==='Need income'?'':'Affordable in '+t})}
-setInterval(tick,1000);
+setInterval(()=>{if(!simBusy)tick()},1000);
 
 /* ---------- resources tab ---------- */
 /* coins a minute, relative: the coin bonus, and game speed (attack speed sets it, so a run takes time in step with attack time) */
@@ -828,8 +828,8 @@ function simCands(){const L=allLv(),out=[];
  return out.filter(k=>priceOf(k)>0)}
 /* the rule the simulation buys by: fight strength per price, with an income buy worth half of what its extra income
    would buy over the next 8 hours (it decides again after every buy) at the average fight-per-price of that currency's buys now;
-   each currency's best buy waits for its own income */
-function simPick(W,Rt,rem){const L=allLv(),f0=fight(L,L),m0=coinRate(L,L),o0=ore(L,L).perMin,lv0=levels(),s0=rateAt(lv0),by={};
+   each currency's best buy waits for its own income. 'force' (the buy being tried first) takes its currency's place until it's bought */
+function simPick(W,Rt,rem,force){const L=allLv(),f0=fight(L,L),m0=coinRate(L,L),o0=ore(L,L).perMin,lv0=levels(),s0=rateAt(lv0),by={};
  const cs=simCands().map(k=>{const cur=SIM_CUR(k),price=priceOf(k),N={...L,[k]:(L[k]||0)+1},[t,id]=k.split(':');
   const fg=Math.max(0,Math.min(5,fScore(k,L,f0)||0)),cg=coinRate(N,L)/m0-1,og=gainOf(ore(N,L).perMin,o0),sg=t==='sf'?gainOf(rateAt({...lv0,[id]:lv0[id]+1}),s0):0;
   return{k,cur,price,fg,cg:cg>1e-12?cg:0,og:og>1e-12&&og<BIG?og:0,sg:sg>1e-12&&sg<BIG?sg:0}});
@@ -837,13 +837,15 @@ function simPick(W,Rt,rem){const L=allLv(),f0=fight(L,L),m0=coinRate(L,L),o0=ore
  const hz=Math.min(rem,8),inc=(cur,g)=>g>0&&mu[cur]>0?.5*mu[cur]*g*(Rt[cur]||0)*hz:0;
  cs.forEach(x=>{x.v=x.fg+inc('coin',x.cg)+inc('sf',x.sg)+ORES.reduce((a,o)=>a+inc(o[3],x.og),0);x.s=x.v/x.price});
  for(const x of cs){if(!(x.v>0))continue;const b=by[x.cur];if(!b||x.s>b.s)by[x.cur]=x}
+ if(force){const p=priceOf(force);if(p>0)by[SIM_CUR(force)]={k:force,cur:SIM_CUR(force),price:p}}
  let best=null;for(const cur in by){const x=by[cur],need=Math.max(0,x.price-(W[cur]||0)),r=Rt[cur]||0;x.wait=need<=0?0:r>0?need/r:Infinity;if(!best||x.wait<best.wait)best=x}
  return best&&isFinite(best.wait)?best:null}
 /* where you'd stand: how deep a typical run gets, scored by the average wave runs clear (smoother than the middle one) */
 function simStand(){const r=waveRun(allLv());return{bw:r.med,score:r.mean}}
 function simEnd(){const r=coinRun();return{...simStand(),cpm:r.coins/r.mins}}
-/* one run: optionally buy 'first' as soon as it's affordable, then follow the rule until the plan ends */
-function simRun(first,H,maxSteps=3000){const typed=+C().wave||0,W={sf:coins(),coin:+S.coin.cfg.have||0};ORES.forEach((x,i)=>W[x[3]]=+(S.res.held[i]||[])[1]||0);
+/* one run: optionally buy 'first' as soon as its currency can pay for it (other currencies keep buying meanwhile), then follow the rule until the plan ends.
+   It hands the page back every few dozen milliseconds, so the page doesn't freeze */
+async function simRun(first,H,maxSteps=3000){let ly=performance.now();const typed=+C().wave||0,W={sf:coins(),coin:+S.coin.cfg.have||0};ORES.forEach((x,i)=>W[x[3]]=+(S.res.held[i]||[])[1]||0);
  S.fight.enemy={};C().wave=Math.max(typed,nextBoss(allLv()));const r0=coinRun(),est0=r0.coins/r0.mins;let Rt=simRates(est0),t=0,steps=0,cur0=simStand().score,area=0;const log=[],pp={},pet0=Object.fromEntries(Object.keys(PETS).map(id=>[id,S.snow.pets[id].owned?petLvl(id):0]));
  /* pets level at their expected pace: Jingle Bug by kills (14 small mobs and a boss every 5 waves of each run), Coal Sprite by ore nodes mined */
  const petTick=dt=>{if(!(dt>0))return;const r=coinRun(),L=allLv(),o=ore(L,L),per={jingle:r.mins>0?15*r.n*60/r.mins:0,coal:o.T>0?3600/o.T*o.caught:0};
@@ -852,17 +854,21 @@ function simRun(first,H,maxSteps=3000){const typed=+C().wave||0,W={sf:coins(),co
  const doBuy=k=>{const[tt,id]=k.split(':'),B=allLv();if(tt==='sf')S.snow.lv[id]++;else if(tt==='snow')S.snow.ext[id]++;else if(tt==='pet')S.snow.pets[id]={owned:1,plvl:1};else if(tt==='res')S.res.lv[id]++;else S.coin.lv[id]++;
   bumpOv(allLv(),B);C().wave=Math.max(typed,nextBoss(allLv()))};
  const step=x=>{if(t+x.wait>H)return false;for(const c in W)W[c]+=(Rt[c]||0)*x.wait;area+=cur0*x.wait;t+=x.wait;petTick(x.wait);W[x.cur]-=x.price;doBuy(x.k);Rt=simRates(est0);cur0=simStand().score;log.push({t,k:x.k,cur:x.cur,price:x.price,wave:C().wave});return true};
- let never=false;if(first){const cur=SIM_CUR(first),price=priceOf(first);if(!(price>0))return null;const r=Rt[cur]||0,need=Math.max(0,price-(W[cur]||0));never=!step({k:first,cur,price,wait:need<=0?0:r>0?need/r:Infinity})}
- if(!never)while(steps++<maxSteps){const x=simPick(W,Rt,H-t);if(!x||!step(x))break}
+ if(first&&!(priceOf(first)>0))return null;let force=first||null;
+ while(steps++<maxSteps){const x=simPick(W,Rt,H-t,force);if(!x||!step(x))break;if(x.k===force)force=null;
+  if(performance.now()-ly>30){await yieldPage();ly=performance.now()}}
+ const never=!!force;
  area+=cur0*Math.max(0,H-t);{const dt=Math.max(0,H-t);t=H;petTick(dt)}
  return{...simEnd(),pet0,pets:Object.fromEntries(Object.keys(PETS).map(id=>[id,S.snow.pets[id].owned?petLvl(id):0])),avg:H>0?area/H:cur0,first,never,log,buys:log.filter(b=>!b.pet).length,capped:steps>maxSteps}}
 let simBusy=false,simRes=null;
+/* hand the page back for a moment (a message, which browsers don't slow down the way they do timers) */
+const yieldPage=()=>new Promise(r=>{const c=new MessageChannel();c.port1.onmessage=()=>r();c.port2.postMessage(0)});
 async function runSim(){if(simBusy)return;simBusy=true;const snap=JSON.stringify(S),list=recList(),H=list.R,st=$('osimst'),btn=document.querySelector('[data-sim]');if(btn)btn.disabled=true;
  const firsts=[...new Set([...list.slice(0,8).map(x=>x.k),...(list.later||[]).slice(0,4).map(x=>x.k)])],res=[],t0=performance.now();
- runN=16;try{for(let i=0;i<=firsts.length;i++){st.textContent='Simulating '+(i+1)+' of '+(firsts.length+1)+'…';await new Promise(r=>setTimeout(r,0));
-   try{const r=simRun(i===0?null:firsts[i-1],H);if(r)res.push(r)}finally{S=JSON.parse(snap)}}}
+ runN=16;try{for(let i=0;i<=firsts.length;i++){st.textContent='Simulating '+(i+1)+' of '+(firsts.length+1)+'… (the page waits for it before taking changes)';await new Promise(r=>setTimeout(r,0));
+   try{const r=await simRun(i===0?null:firsts[i-1],H);if(r)res.push(r)}finally{S=JSON.parse(snap)}}}
  finally{S=JSON.parse(snap);simBusy=false;runN=RUN_N;if(btn)btn.disabled=false}
- simRes={res,H,ms:performance.now()-t0,at:new Date()};st.textContent='';renderSim()}
+ simRes={res,H,ms:performance.now()-t0,at:new Date()};st.textContent='';renderAll();renderSim()}
 function renderSim(){const el=$('osim');if(!el||!simRes)return;const{res,H,ms,at}=simRes,ownI=res.findIndex(r=>!r.first),own=res[ownI];if(!own){el.innerHTML='';return}
  const selI=res[simRes.sel]?simRes.sel:ownI,sel=res[selI];
  const order=res.map((r,i)=>i).sort((x,y)=>res[y].score-res[x].score||res[y].avg-res[x].avg),top=res[order[0]].score,topA=Math.max(...res.map(r=>r.avg)),nm=r=>r.first?keyName(r.first):'Its own pick: '+(r.log.find(b=>!b.pet)?keyName(r.log.find(b=>!b.pet).k):'nothing');
@@ -964,7 +970,7 @@ function renderOv(){for(const tab of['snow','res','coin','combat']){if(!$('ov-'+
 let art=null,timer=null;
 const doc=()=>'<!DOCTYPE html>\n<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Upgrade Gains</title>\n<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Nunito:wght@400;600;700&display=swap" rel="stylesheet">\n<style id="css">'+CSS+'</style></head><body>\n<script type="application/json" id="state">'+JSON.stringify(S).replace(/</g,'\\u003c')+'<\/script>\n<script>'+SRC+'<\/script>\n</body></html>';
 function status(t){if($('status'))$('status').textContent=t}
-function save(){S.t=Date.now();try{localStorage.setItem('upgcalc',JSON.stringify(S))}catch(e){}
+function save(){if(simBusy)return;S.t=Date.now();try{localStorage.setItem('upgcalc',JSON.stringify(S))}catch(e){}
  clearTimeout(timer);status('Unsaved changes…');
  timer=setTimeout(async()=>{if(!art){status('Saved in this browser only.');return}
   try{await art.publish(doc());status('Saved.')}catch(e){status('Saved in this browser only ('+(e&&e.code||'could not save to the page')+').')}},2500)}
@@ -1024,13 +1030,13 @@ function edit(t){const d=t.dataset;
  else if(t.id==='coinsNow'){C().coinsNow=Math.max(0,num(t.value));C().coinsAt=Date.now()}
  else if(t.id==='cpmObs'){C().coinsNow=coins();C().coinsAt=Date.now();C().cpmObs=Math.max(0,num(t.value))}
  else return false;save();return true}
-document.addEventListener('input',e=>{const t=e.target;if(t.tagName==='SELECT'||t.id==='theme')return;edit(t)});
-document.addEventListener('change',e=>{const t=e.target;
+document.addEventListener('input',e=>{if(simBusy)return;const t=e.target;if(t.tagName==='SELECT'||t.id==='theme')return;edit(t)});
+document.addEventListener('change',e=>{if(simBusy)return;const t=e.target;
   if(t.id==='corr'){C().corr=t.checked?1:0;applyMode(C().corr);redraw();$('corr').focus();save();return}
  if(t.id==='theme'){C().theme=t.value;redraw();$('theme').focus();save();return}
  if(t.id==='word'){const c=C();c.words={...(c.words||{}),[c.theme]:t.value.trim()};redraw();$('word').focus();save();return}
  if(edit(t))renderAll()});
-document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;const d=t.dataset;
+document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t||simBusy)return;const d=t.dataset;
  if(d.buy)buy(d.buy);
  if(d.unown){S.snow.pets[d.unown].owned=0;renderAll();save()}
  if(d.tab){C().tab=d.tab;TABS.forEach(([k])=>$('v-'+k).hidden=k!==d.tab);document.querySelectorAll('[data-tab]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.tab===d.tab));save()}
