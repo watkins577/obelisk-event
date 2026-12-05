@@ -116,8 +116,8 @@ const REF=[['boon','gem','Unlock a Boon','one more Boon',5,[10,15,20,25,30,50,55
   ['hatk','holly','Attack damage','+3 attack damage',15,5,1],['hhp','holly','Max health','+8 max health',12,6,1],['htap','holly','Resource tap damage','+4 resource tap damage',10,4,1],
   ['hcoin','holly','Coin income ×','1.05× coin income',10,10,1],['hmhp','holly','Max health ×','1.05× max health',5,15,1],['href','holly','Auto Holly Bar refining','unlocks it',1,[10],1]
 ].map(([id,bar,name,eff,max,c,corr])=>({id,bar,name,eff,max,costs:Array.isArray(c)?c:null,base:Array.isArray(c)?0:c,corr}))
- /* each bar's upgrades together, in bar order, with its auto refining last */
- .map((r,i)=>({r,i})).sort((a,b)=>{const O=['gem','bauble','cookie','ginger','sleigh','holly'],ar=x=>/ref$/.test(x.r.id)?1:0;return O.indexOf(a.r.bar)-O.indexOf(b.r.bar)||ar(a)-ar(b)||a.i-b.i}).map(x=>x.r);
+ /* each bar's upgrades together, in bar order, as the game lists them (Corrupted ones come after auto refining) */
+ .map((r,i)=>({r,i})).sort((a,b)=>{const O=['gem','bauble','cookie','ginger','sleigh','holly'];return O.indexOf(a.r.bar)-O.indexOf(b.r.bar)||a.i-b.i}).map(x=>x.r);
 /* Training tree (Christmas Coins): prices match all 35 of the wiki's totals */
 const TRAIN=[
  ['vit','Vitality','+4 max health',30,40,1.15],['str','Strength','+1 attack damage',20,80,1.15],['swift','Swiftness','+0.02 attack speed',20,110,1.2],
@@ -312,10 +312,9 @@ const tLocked=t=>!!tWhy(t);
 /* ore types open by wave: Baubles from the start, Cookies at 6, Gingerbread at 11, Sleigh Bells at 16, Holly at 51 in Corrupted.
    Income is split between the four normal types; Holly joins once you type a deepest wave of 51 or more (a measured sample splits by what you saw) */
 const ORE_WAVE=[0,6,11,16,51];
-/* why a bar upgrade can't be bought yet: (Gem Bars) the one before it isn't bought yet, since they unlock in order. Waves don't lock anything here:
+/* why a bar upgrade can't be bought yet: the one before it on that bar isn't bought yet, since each bar's upgrades unlock in order. Waves don't lock anything here:
    the estimated wave was too rough to be trusted with that */
-function refWhy(r){if(r.bar==='gem'){const G=REF.filter(x=>x.bar==='gem'),i=G.indexOf(r);return i>0&&!(S.res.lv[G[i-1].id]>0)?'needs '+G[i-1].name+' (Gem Bars) first':''}
- return''}
+function refWhy(r){const G=REF.filter(x=>x.bar===r.bar&&x.max>0),i=G.indexOf(r);return i>0&&!(S.res.lv[G[i-1].id]>0)?'needs '+G[i-1].name+' first':''}
 
 /* ---------- snowflake model: stats from your levels, or your typed game stats moved by later levels ---------- */
 const SN={auto:[0,4,'auto'],gold:[0,2,'gold'],G:[5,1,'gm'],rb:[0,1,'rb'],R:[5,1,'rm']};
@@ -450,7 +449,7 @@ ${ovSection('snow','Game stats',`Type a stat only if the game shows something di
 </div></section>
 <section class="band" style="padding-top:0"><div class="wrap">
  <h2>Refinery upgrades</h2>
- <div class="scroll"><table class="stack"><thead><tr><th>Upgrade</th><th>Paid in</th><th>Level</th><th class="num">Next cost</th><th class="num">Cost to max</th><th class="num">Gain</th><th class="num">Per 100 bars</th><th class="num">Takes</th><th></th></tr></thead><tbody id="rshop"></tbody></table></div>
+ <div id="rshop"></div>
  <p class="sm mute">Prices follow the event wiki's tables. <b>Takes</b> is how long that ore takes to make the bars at your current rate (Gem Bars come from gems). Tap damage and field size don't change ore income: auto mine decides, not tapping.</p>
 </div></section>
 ${elseSection('res','ore')}
@@ -626,8 +625,10 @@ function renderRes(){if(!$('rshop'))return;const list=refList(),L=allLv(),o=ore(
   return`<div class="card${bs.length?' top1':''}"><div class="sm"><b>Best for ${esc(n)}</b></div>${bs.length?bs.map(({x,g,what})=>`<div class="big">${esc(x.r.name)}</div><div>${pct(g)} ${what} for ${fmt(x.cost,0)}${x.takes&&x.takes!=='–'?` · takes ${esc(x.takes)}`:''}</div>`).join(''):`<div class="big">Nothing</div><div class="sm">Nothing left here raises income.</div>`}</div>`}).join('');
  $('rores').innerHTML=`<div><div class="sm mute">All ores</div><b class="big" style="font-size:22px">${fmt(ORES.reduce((a,x,i)=>a+oreHour(o,i),0),0)}</b><span class="sm"> /hour</span></div>`+ORES.map((x,i)=>i>3&&!C().corr?'':i<unl()||measured()?`<div><div class="sm mute">${x[0]}</div><b class="big" style="font-size:22px">${fmt(oreHour(o,i),0)}</b><span class="sm"> /hour</span><div class="sm">${fmt(oreHour(o,i)/x[2],1)} bars/hour</div></div>`:`<div><div class="sm mute">${x[0]}</div><span class="sm">Not unlocked</span></div>`).join('');
  $('rnote').textContent=`${fmt(o.T,2)}s between spawns; ${fmt(o.am*100,1)}% of ores auto mined${c.roll2==='no'?'':` (${fmt(o.a*100,1)}% a roll, two rolls each)`}${c.manual>0?`, ${fmt(o.caught*100,1)}% with your tapping`:''}; each ore worth ×${fmt(o.E,3)} on average with golden ones. ${measured()?'Ore numbers use your measured sample.':'Spawns are split evenly between the ore types you have unlocked until you measure them (Game stats, below).'}`;
- $('rshop').innerHTML=list.map(x=>`<tr id="${rowId(x.k)}"${x.lk&&!x.mx?' style="opacity:.5"':''}><td class="nm">${esc(x.r.name)} <span class="sm mute">${esc(x.r.eff)}${x.lk&&!x.mx?' · '+esc(x.why):''}</span></td><td class="sm">${esc(BARS[x.r.bar])}</td><td>${lvIn(x.k,x.l,x.r.max,x.r.name)}</td>
-  <td class="num">${x.mx?'–':x.lk?'locked':fmt(x.cost,0)}</td><td class="num">${x.mx?'–':fmt(x.tm,0)}</td><td class="num">${[x.kind?pct(x.g)+' '+x.kind:'',x.fg>1e-12?pct(x.fg)+' fights':''].filter(Boolean).join(', ')||(x.mx?'':'–')}</td><td class="num">${isFinite(x.per)?fmt(x.per*100,2)+'%':''}</td><td class="num">${esc(x.takes)}</td><td>${buyBtn(x.k,x.mx,x.lk)}</td></tr>`).join('');
+ const row=x=>`<tr id="${rowId(x.k)}"${x.lk&&!x.mx?' style="opacity:.5"':''}><td class="nm">${esc(x.r.name)} <span class="sm mute">${esc(x.r.eff)}${x.lk&&!x.mx?' · '+esc(x.why):''}</span></td><td>${lvIn(x.k,x.l,x.r.max,x.r.name)}</td>
+  <td class="num">${x.mx?'–':x.lk?'locked':fmt(x.cost,0)}</td><td class="num">${x.mx?'–':fmt(x.tm,0)}</td><td class="num">${[x.kind?pct(x.g)+' '+x.kind:'',x.fg>1e-12?pct(x.fg)+' fights':''].filter(Boolean).join(', ')||(x.mx?'':'–')}</td><td class="num">${isFinite(x.per)?fmt(x.per*100,2)+'%':''}</td><td class="num">${esc(x.takes)}</td><td>${buyBtn(x.k,x.mx,x.lk)}</td></tr>`;
+ $('rshop').innerHTML=Object.entries(BARS).filter(([b])=>list.some(x=>x.r.bar===b)).map(([b,n])=>{const i=ORES.findIndex(o=>o[3]===b),bh=i<0?0:oreHour(o,i)/ORES[i][2];
+  return`<h3 style="margin:20px 0 6px">${esc(n)}${bh>0?` <span class="sm mute" style="font-weight:400">${fmt(bh,1)} an hour</span>`:''}</h3><div class="scroll"><table class="stack"><thead><tr><th>Upgrade</th><th>Level</th><th class="num">Next cost</th><th class="num">Cost to max</th><th class="num">Gain</th><th class="num">Per 100 bars</th><th class="num">Takes</th><th></th></tr></thead><tbody>${list.filter(x=>x.r.bar===b).map(row).join('')}</tbody></table></div>`}).join('');
  renderElse('res','ore')}
 function renderHeld(){if(!$('rheld'))return;const sp=S.res.samp;$('rheld').innerHTML=ORES.map((o,i)=>{const h=S.res.held[i];return i>3&&!C().corr?'':`<tr><td class="nm">${o[0]} <span class="sm mute">${o[2]} per bar</span></td>
  <td><input class="w-c" type="number" min="0" step="1" data-held="${i}:0" value="${esc(h[0]||0)}" aria-label="${o[0]}"></td><td><input class="w-c" type="number" min="0" step="1" data-held="${i}:1" value="${esc(h[1]||0)}" aria-label="${o[0]} bars"></td>
