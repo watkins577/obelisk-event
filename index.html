@@ -100,7 +100,8 @@ const PETS={jingle:{base:400,eff:5,unit:'% coin income',by:'monster kill',bys:'m
 const ORES=[['Baubles',10,10,'bauble'],['Cookies',40,8,'cookie'],['Gingerbread',70,7,'ginger'],['Sleigh Bells',110,5,'sleigh'],['Holly',200,5,'holly']]; /* Holly: Corrupted only, from wave 51 */
 const BARS={gem:'Gem Bars',bauble:'Bauble Bars',cookie:'Cookie Bars',ginger:'Gingerbread Bars',sleigh:'Sleigh Bell Bars',holly:'Holly Bars'};
 /* refinery upgrades, paid in bars: prices round(level 0 price × 1.4^level), which matches all 21 of the wiki's totals */
-const REF=[['boon','gem','Unlock a Boon','one more Boon',5,[10,15,20,25,30,40,50,60,70,80]],['gatk','gem','Attack damage','+5 attack damage',10,2],['ghp','gem','Max health','+15 max health',10,3],
+/* Unlock a Boon in Corrupted: level 6 costs 50 (seen in the game); the wiki gives 300 for levels 6–10, so 55, 60, 65, 70 is a guess */
+const REF=[['boon','gem','Unlock a Boon','one more Boon',5,[10,15,20,25,30,50,55,60,65,70]],['gatk','gem','Attack damage','+5 attack damage',10,2],['ghp','gem','Max health','+15 max health',10,3],
  ['gcoin','gem','Coin income','+20% coin income',5,3],['gls','gem','Lifesteal chance','+0.3% lifesteal chance',10,5],['gem','gem','Resource spawn rate','+3% resource spawn rate',10,7],['gref','gem','Auto Gem Bar refining','unlocks it',1,[10]],
  ['btap','bauble','Resource tap damage','+1 resource tap damage',10,2],['bauto','bauble','Resource auto mine','+1% resource auto mine',12,4],['batk','bauble','Attack damage','+1 attack damage',15,3],
  ['bhp','bauble','Max health','+4 max health',15,2],['bref','bauble','Auto Bauble Bar refining','unlocks it',1,[10]],
