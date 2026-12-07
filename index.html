@@ -310,7 +310,7 @@ function tWhy(t){const lv=S.coin.lv;if(OTHER[t.id]&&(lv[OTHER[t.id]]||0)>0)retur
  const r=REQ[t.id];if(r&&!r[0].some(id=>(lv[id]||0)>=r[1]))return'needs '+r[0].map(id=>TD(id).name).join(' or ')+' Lv '+r[1];return''}
 const tLocked=t=>!!tWhy(t);
 /* ore types open by wave: Baubles from the start, Cookies at 6, Gingerbread at 11, Sleigh Bells at 16, Holly at 51 in Corrupted.
-   Income is split between the four normal types by ORE_W (below); Holly joins once you type a deepest wave of 51 or more (a measured sample splits by what you saw) */
+   Income is split between the four normal types by ORE_W (below); Holly joins once you type a deepest wave of 51 or more, or own any Holly Bar upgrade (a measured sample splits by what you saw) */
 const ORE_WAVE=[0,6,11,16,51];
 /* why a bar upgrade can't be bought yet: the one before it on that bar isn't bought yet, since each bar's upgrades unlock in order. Waves don't lock anything here:
    the estimated wave was too rough to be trusted with that */
@@ -349,7 +349,8 @@ function oreVal(k,L,L0=allLv()){const o=S.ov.res[k];if(o==null)return oreCalc(k,
 function ore(L,L0=allLv()){const c=S.res.cfg,T=oreVal('T',L,L0),a=clamp01(oreVal('auto',L,L0)/100),g=clamp01(oreVal('gold',L,L0)/100),G=oreVal('G',L,L0);
  const am=c.roll2==='no'?a:1-(1-a)**2,caught=am+(1-am)*clamp01(c.manual/100),E=1+g*(G-1);
  return{T,a,am,g,G,caught,E,tap:oreVal('tap',L,L0),field:oreVal('field',L,L0),perMin:60/T*caught*E}}
-const unl=()=>C().corr&&+C().wave>=51?5:4;
+const HOLLY_IDS=['hatk','hhp','htap','hcoin','hmhp','href'];
+const unl=()=>C().corr&&(+C().wave>=51||HOLLY_IDS.some(k=>(S.res.lv[k]||0)>0))?5:4;
 const measured=()=>{const m=S.res.meas;return m&&Array.isArray(m.ph)&&m.per>0&&m.ph.some(v=>v>0)?m:null};
 /* how often each ore type spawns against the others, until a sample is measured. The wiki doesn't say; from play,
    Baubles are much the most common and each type is about half as common as the one before. A 22-minute sample in Corrupted
