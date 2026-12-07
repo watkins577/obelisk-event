@@ -310,7 +310,7 @@ function tWhy(t){const lv=S.coin.lv;if(OTHER[t.id]&&(lv[OTHER[t.id]]||0)>0)retur
  const r=REQ[t.id];if(r&&!r[0].some(id=>(lv[id]||0)>=r[1]))return'needs '+r[0].map(id=>TD(id).name).join(' or ')+' Lv '+r[1];return''}
 const tLocked=t=>!!tWhy(t);
 /* ore types open by wave: Baubles from the start, Cookies at 6, Gingerbread at 11, Sleigh Bells at 16, Holly at 51 in Corrupted.
-   Income is split between the four normal types; Holly joins once you type a deepest wave of 51 or more (a measured sample splits by what you saw) */
+   Income is split between the four normal types by ORE_W (below); Holly joins once you type a deepest wave of 51 or more (a measured sample splits by what you saw) */
 const ORE_WAVE=[0,6,11,16,51];
 /* why a bar upgrade can't be bought yet: the one before it on that bar isn't bought yet, since each bar's upgrades unlock in order. Waves don't lock anything here:
    the estimated wave was too rough to be trusted with that */
@@ -351,8 +351,11 @@ function ore(L,L0=allLv()){const c=S.res.cfg,T=oreVal('T',L,L0),a=clamp01(oreVal
  return{T,a,am,g,G,caught,E,tap:oreVal('tap',L,L0),field:oreVal('field',L,L0),perMin:60/T*caught*E}}
 const unl=()=>C().corr&&+C().wave>=51?5:4;
 const measured=()=>{const m=S.res.meas;return m&&Array.isArray(m.ph)&&m.per>0&&m.ph.some(v=>v>0)?m:null};
-/* ores an hour of each type: measured (scaled by how much ore income has changed since), else split evenly */
-const oreHour=(o,i)=>{const m=measured();return m?(m.ph[i]||0)*o.perMin/m.per:i<unl()?o.perMin*60/unl():0};
+/* how often each ore type spawns against the others, until a sample is measured. The wiki doesn't say; from play,
+   Baubles are much the most common and each type is about half as common as the one before (a guess, not yet measured) */
+const ORE_W=[16,8,4,2,1],oreShare=i=>{const n=unl();if(i>=n)return 0;let t=0;for(let j=0;j<n;j++)t+=ORE_W[j];return ORE_W[i]/t};
+/* ores an hour of each type: measured (scaled by how much ore income has changed since), else by the weights above */
+const oreHour=(o,i)=>{const m=measured();return m?(m.ph[i]||0)*o.perMin/m.per:o.perMin*60*oreShare(i)};
 const barsHour=(bar,o)=>{const i=ORES.findIndex(x=>x[3]===bar);return i<0?NaN:oreHour(o,i)/ORES[i][2]};
 const held=i=>{const h=S.res.held[i]||[0,0];return(+h[0]||0)+(+h[1]||0)*ORES[i][2]};
 
@@ -625,7 +628,7 @@ function renderRes(){if(!$('rshop'))return;const list=refList(),L=allLv(),o=ore(
  $('rbest').innerHTML=Object.entries(BARS).filter(([b])=>list.some(x=>x.r.bar===b)).map(([b,n])=>{const a=list.filter(x=>x.r.bar===b),bs=[best(a,'ore'),best(a,'coins')].filter(Boolean).map(x=>({x,g:x.g,what:x.kind})),bf=a.filter(x=>isFinite(x.pf)).sort((p,q)=>q.pf-p.pf)[0];if(bf)bs.push({x:bf,g:bf.fg,what:'fight strength'});
   return`<div class="card${bs.length?' top1':''}"><div class="sm"><b>Best for ${esc(n)}</b></div>${bs.length?bs.map(({x,g,what})=>`<div class="big">${esc(x.r.name)}</div><div>${pct(g)} ${what} for ${fmt(x.cost,0)}${x.takes&&x.takes!=='–'?` · takes ${esc(x.takes)}`:''}</div>`).join(''):`<div class="big">Nothing</div><div class="sm">Nothing left here raises income.</div>`}</div>`}).join('');
  $('rores').innerHTML=`<div><div class="sm mute">All ores</div><b class="big" style="font-size:22px">${fmt(ORES.reduce((a,x,i)=>a+oreHour(o,i),0),0)}</b><span class="sm"> /hour</span></div>`+ORES.map((x,i)=>i>3&&!C().corr?'':i<unl()||measured()?`<div><div class="sm mute">${x[0]}</div><b class="big" style="font-size:22px">${fmt(oreHour(o,i),0)}</b><span class="sm"> /hour</span><div class="sm">${fmt(oreHour(o,i)/x[2],1)} bars/hour</div></div>`:`<div><div class="sm mute">${x[0]}</div><span class="sm">Not unlocked</span></div>`).join('');
- $('rnote').textContent=`${fmt(o.T,2)}s between spawns; ${fmt(o.am*100,1)}% of ores auto mined${c.roll2==='no'?'':` (${fmt(o.a*100,1)}% a roll, two rolls each)`}${c.manual>0?`, ${fmt(o.caught*100,1)}% with your tapping`:''}; each ore worth ×${fmt(o.E,3)} on average with golden ones. ${measured()?'Ore numbers use your measured sample.':'Spawns are split evenly between the ore types you have unlocked until you measure them (Game stats, below).'}`;
+ $('rnote').textContent=`${fmt(o.T,2)}s between spawns; ${fmt(o.am*100,1)}% of ores auto mined${c.roll2==='no'?'':` (${fmt(o.a*100,1)}% a roll, two rolls each)`}${c.manual>0?`, ${fmt(o.caught*100,1)}% with your tapping`:''}; each ore worth ×${fmt(o.E,3)} on average with golden ones. ${measured()?'Ore numbers use your measured sample.':'Until you measure them (Game stats, below), spawns are split 16 : 8 : 4 : 2 : 1 from Baubles to Holly between the types you have unlocked, a guess from play: '+ORES.slice(0,unl()).map((x,i)=>x[0]+' '+fmt(oreShare(i)*100,1)+'%').join(', ')+'.'}`;
  const row=x=>`<tr id="${rowId(x.k)}"${x.lk&&!x.mx?' style="opacity:.5"':''}><td class="nm">${esc(x.r.name)} <span class="sm mute">${esc(x.r.eff)}${x.lk&&!x.mx?' · '+esc(x.why):''}${x.op?' · '+esc(opTxt(x.op)):''}</span></td><td>${lvIn(x.k,x.l,x.r.max,x.r.name)}</td>
   <td class="num">${x.mx?'–':x.lk?'locked':fmt(x.cost,0)}</td><td class="num">${x.mx?'–':fmt(x.tm,0)}</td><td class="num">${[x.kind?pct(x.g)+' '+x.kind:'',x.fg>1e-12?pct(x.fg)+' fights':''].filter(Boolean).join(', ')||(x.mx?'':'–')}</td><td class="num">${isFinite(x.per)?fmt(x.per*100,2)+'%':''}</td><td class="num">${esc(x.takes)}</td><td>${buyBtn(x.k,x.mx,x.lk)}</td></tr>`;
  $('rshop').innerHTML=Object.entries(BARS).filter(([b])=>list.some(x=>x.r.bar===b)).map(([b,n])=>{const i=ORES.findIndex(o=>o[3]===b),bh=i<0?0:oreHour(o,i)/ORES[i][2];
@@ -637,7 +640,7 @@ function renderHeld(){if(!$('rheld'))return;const sp=S.res.samp;$('rheld').inner
 function sampleText(){const sp=S.res.samp,m=measured();
  if(sp)return`Sample running for ${dur((Date.now()-sp.at)/1000)}. When you're done, type what you hold now and press End sample. An hour or more gives steadier numbers.`;
  if(m)return`Measured over ${dur(m.mins*60)}: `+ORES.map((o,i)=>`${o[0]} ${fmt(m.ph[i],0)}`).join(', ')+` an hour (${fmt(m.ph.reduce((a,b)=>a+b,0),0)} in all). Your stats gave ${fmt(m.per*60,0)} an hour then.`;
- return'Not measured yet: spawns are split evenly between the ore types you have unlocked.'}
+ return'Not measured yet: spawns are split 16 : 8 : 4 : 2 : 1 from Baubles to Holly between the ore types you have unlocked (a guess from play).'}
 function sample(k){const r=S.res,per=ore(allLv()).perMin;
  if(k==='gains'){const mins=+$('sampMins').value;if(!(mins>0)){$('rsamp').textContent='Type how many minutes the gains are over.';return}r.meas={mins,per,ph:ORES.map((o,i)=>held(i)*60/mins)};r.samp=null}
  else if(k==='start')r.samp={at:Date.now(),start:ORES.map((o,i)=>held(i))};
